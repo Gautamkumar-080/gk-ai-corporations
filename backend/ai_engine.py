@@ -359,3 +359,22 @@ async def generate_agent_reply(emp_id: str, system_prompt: str, history: list, u
 
     _record_live("offline", "none", "", 0, "ERROR")
     return f"Gautam Sir, AI API abhi busy hai ({'; '.join(errs)[:140]}). Top bar ke API badge se key test karein.", "offline", 0.0
+
+
+# === RENDER_ENV_BRIDGE ===
+_ENV_KEY_MAP = {
+    "gemini": "GEMINI_API_KEY",
+    "sensenova": "SENSENOVA_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "elevenlabs": "ELEVENLABS_API_KEY",
+    "telegram_bot_token": "TELEGRAM_BOT_TOKEN",
+    "instagram_token": "INSTAGRAM_TOKEN",
+    "whatsapp_token": "WHATSAPP_TOKEN",
+    "discord_webhook": "DISCORD_WEBHOOK",
+}
+_orig_get_api_key = get_api_key
+def get_api_key(provider: str) -> str:
+    env_name = _ENV_KEY_MAP.get((provider or "").lower().strip())
+    if env_name and os.environ.get(env_name):
+        return os.environ.get(env_name, "").strip()
+    return _orig_get_api_key(provider)

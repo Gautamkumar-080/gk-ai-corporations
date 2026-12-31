@@ -56,7 +56,7 @@
   </section>
 
   <script>
-    const API = window.location.origin;
+    const API = (window.location.hostname.includes("web.app") || window.location.hostname.includes("firebaseapp.com")) ? "https://gk-ai-corporations.onrender.com" : window.location.origin.startsWith("http") ? window.location.origin : "http://127.0.0.1:8000";
     let stopped = false;
 
     function showTab(t) {

@@ -6,10 +6,10 @@ __pycache__/
 *.bak
 *.db-journal
 .env
-data/client_secret.json
-data/yt_token.json
-_backup_*/
-workspace/videos/
-*.mp4
 .firebase/
 firebase-debug.log
+data/client_secret.json
+data/yt_token.json
+workspace/videos/
+*.mp4
+_backup_*/
