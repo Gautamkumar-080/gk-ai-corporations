@@ -1,16 +1,16 @@
 {
-  "hosting": {
-    "public": "frontend",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**",
-      "**/*.bak"
-    ],
-    "rewrites": [
-      { "source": "/mobile", "destination": "/mobile_remote.html" },
-      { "source": "/office3d", "destination": "/office3d.html" },
-      { "source": "/hq", "destination": "/office3d.html" }
-    ]
-  }
+"hosting": {
+"public": "frontend",
+"ignore": [
+  "firebase.json",
+  "**/.*",
+  "**/node_modules/**",
+  "**/*.bak"
+],
+"rewrites": [
+  { "source": "/mobile", "destination": "/mobile_remote.html" },
+  { "source": "/office3d", "destination": "/office3d.html" },
+  { "source": "/hq", "destination": "/office3d.html" }
+]
+}
 }
