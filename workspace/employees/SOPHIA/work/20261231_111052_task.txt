@@ -1,0 +1,10 @@
+EMPLOYEE: Priya (प्रिया) (HR Manager)
+DATE: 31-Dec-2026 11:10 AM
+TASK: नई टीम ट्रेनिंग और डेली डिसिप्लिन चेकलिस्ट बनाओ
+============================================================
+
+Sir, naye team members ke liye basic onboarding aur daily discipline ki checklist main abhi ban deti hoon. 
+
+Isme morning stand-up, daily task logging aur EOD status update ko add kar dete hain taaki sabhi time par kaam shuru karein. 
+
+Batayein, isme koi specific metric ya sales target bhi jodna hai kya?
