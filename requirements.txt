@@ -5,3 +5,5 @@ pydantic
 pillow
 psutil
 python-multipart
+keyring
+edge-tts
