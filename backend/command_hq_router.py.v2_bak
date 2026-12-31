@@ -1,0 +1,237 @@
+﻿# -*- coding: utf-8 -*-
+import asyncio, json
+from datetime import datetime
+from pathlib import Path
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from database import get_conn
+
+router = APIRouter()
+ROOT_DIR = Path(__file__).parent.parent
+
+def _init_hq_tables():
+    conn = get_conn()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS hq_approvals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            agent_id TEXT,
+            agent_name TEXT,
+            channel TEXT,
+            title TEXT,
+            draft_text TEXT,
+            grade TEXT,
+            score INTEGER,
+            status TEXT DEFAULT 'PENDING',
+            created_at TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS hq_audits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT,
+            title TEXT,
+            impact TEXT,
+            points INTEGER DEFAULT 8,
+            fixed INTEGER DEFAULT 0
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS hq_campaigns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT,
+            platform TEXT,
+            owner TEXT,
+            goal TEXT,
+            status TEXT DEFAULT 'ACTIVE',
+            progress INTEGER DEFAULT 40,
+            created_at TEXT
+        )
+    """)
+    conn.commit()
+
+    # Seed Audit checklist if empty
+    if conn.execute("SELECT COUNT(*) FROM hq_audits").fetchone()[0] == 0:
+        seed_audits = [
+            ("YouTube", "वीडियो के पहले 15 सेकंड में हुक और टेक्स्ट कैप्शन जोड़ें", "High", 12, 0),
+            ("YouTube", "टॉप 5 वीडियो के थंबनेल में हाई-कॉन्ट्रास्ट हिंदी टाइटल लगाएं", "High", 10, 0),
+            ("YouTube", "डिस्क्रिप्शन में प्लेलिस्ट और सब्सक्राइब लिंक फिक्स करें", "Medium", 6, 1),
+            ("Instagram", "रील्स में सेव करने लायक चेकलिस्ट स्लाइड्स जोड़ें", "High", 10, 0),
+            ("WhatsApp", "WaAPI इंस्टेंस और ऑटो-रिप्लाई टेम्पलेट्स वेरिफाई करें", "Medium", 8, 1),
+            ("SEO", "टॉप कीवर्ड्स और हैशटैग्स को लोकल ऑडियंस के लिए अपडेट करें", "Medium", 7, 0)
+        ]
+        conn.executemany(
+            "INSERT INTO hq_audits (category, title, impact, points, fixed) VALUES (?, ?, ?, ?, ?)",
+            seed_audits
+        )
+
+    # Seed Campaigns if empty
+    if conn.execute("SELECT COUNT(*) FROM hq_campaigns").fetchone()[0] == 0:
+        now = datetime.now().strftime("%d-%b %I:%M %p")
+        seed_camps = [
+            ("YouTube Viral Remix Push", "YouTube", "Aryan (YouTube Manager)", "4x Views & High Retention", "ACTIVE", 65, now),
+            ("Instagram Reels Growth Sprint", "Instagram", "Neha (Marketing Manager)", "10x Saves & Shares", "ACTIVE", 45, now),
+            ("WhatsApp Broadcast Funnel", "WhatsApp", "Arjun (Managing Director)", "Direct Lead Follow-ups", "DRAFT", 30, now)
+        ]
+        conn.executemany(
+            "INSERT INTO hq_campaigns (name, platform, owner, goal, status, progress, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            seed_camps
+        )
+
+    # Seed Initial Pending Approvals if empty
+    if conn.execute("SELECT COUNT(*) FROM hq_approvals").fetchone()[0] == 0:
+        now = datetime.now().strftime("%d-%b %I:%M %p")
+        seed_app = [
+            ("VISION", "Aryan (आर्यन)", "YouTube", "नया ट्रेंडिंग वीडियो टाइटल + SEO टैग्स ड्राफ्ट",
+             "Title: 2026 Non-Stop DJ Remix | Full Bass Club Mix\nHook: पहले 8 सेकंड में बीट ड्रॉप + विजुअल टेक्स्ट।\nTags: dj remix, viral song, trending 2026, full bass",
+             "A", 92, "PENDING", now),
+            ("NOVA", "Neha (नेहा)", "Instagram", "इंस्टाग्राम रील कैप्शन और कॉल-टू-एक्शन ड्राफ्ट",
+             "Caption: पूरा ट्रैक सुनने के लिए बायो लिंक चेक करें और इस रील को अपने दोस्तों के साथ सेव करें!\nHashtags: #ViralReels #MusicIndia #TrendingNow",
+             "A-", 88, "PENDING", now),
+            ("ALEX", "Arjun (अर्जुन)", "WhatsApp", "क्लाइंट और ऑडियंस अपडेट ब्रॉडकास्ट ड्राफ्ट",
+             "नमस्ते! हमारा नया अपडेट लाइव हो रहा है। देखने के लिए रिप्लाई करें या नीचे दिए लिंक पर क्लिक करें। (AUTO-SEND LOCKED OFF)",
+             "B+", 84, "PENDING", now)
+        ]
+        conn.executemany(
+            "INSERT INTO hq_approvals (agent_id, agent_name, channel, title, draft_text, grade, score, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            seed_app
+        )
+
+    conn.commit()
+    conn.close()
+
+_init_hq_tables()
+
+class ApprovalActionReq(BaseModel):
+    status: str  # APPROVED | HELD | PENDING
+
+class CampaignAddReq(BaseModel):
+    name: str
+    platform: str = "YouTube"
+    owner: str = "Aryan (YouTube Manager)"
+    goal: str = ""
+
+class RunAgentReq(BaseModel):
+    agent_id: str = "ALL"
+    topic: str = "YouTube growth, Instagram reels aur WhatsApp outreach plan"
+
+def _calc_grade(score: int) -> str:
+    if score >= 90: return "A"
+    if score >= 82: return "A-"
+    if score >= 75: return "B+"
+    if score >= 68: return "B"
+    if score >= 58: return "C"
+    return "D"
+
+@router.get("/office3d")
+def serve_office3d_page():
+    f = ROOT_DIR / "frontend" / "office3d.html"
+    if not f.exists():
+        raise HTTPException(404, "office3d.html nahi mila")
+    return FileResponse(str(f))
+
+@router.get("/api/hq/state")
+def hq_get_state():
+    _init_hq_tables()
+    conn = get_conn()
+    approvals = [dict(r) for r in conn.execute("SELECT * FROM hq_approvals ORDER BY id DESC LIMIT 30").fetchall()]
+    audits = [dict(r) for r in conn.execute("SELECT * FROM hq_audits ORDER BY id ASC").fetchall()]
+    campaigns = [dict(r) for r in conn.execute("SELECT * FROM hq_campaigns ORDER BY id DESC").fetchall()]
+    emps = [dict(r) for r in conn.execute("SELECT id, name, designation, department FROM company_employees").fetchall()]
+    conn.close()
+
+    total_pts = sum(a["points"] for a in audits) or 1
+    earned_pts = sum(a["points"] for a in audits if a["fixed"])
+    base_score = 52
+    audit_score = min(100, base_score + round((earned_pts / total_pts) * 48))
+
+    return {
+        "auto_send_locked": True,
+        "audit_score": audit_score,
+        "audit_grade": _calc_grade(audit_score),
+        "pending_count": sum(1 for x in approvals if x["status"] == "PENDING"),
+        "approved_count": sum(1 for x in approvals if x["status"] == "APPROVED"),
+        "approvals": approvals,
+        "audits": audits,
+        "campaigns": campaigns,
+        "employees": emps
+    }
+
+@router.post("/api/hq/audits/{audit_id}/toggle")
+def hq_toggle_audit(audit_id: int):
+    conn = get_conn()
+    row = conn.execute("SELECT fixed FROM hq_audits WHERE id=?", (audit_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(404, "Audit item nahi mila")
+    new_val = 0 if row["fixed"] else 1
+    conn.execute("UPDATE hq_audits SET fixed=? WHERE id=?", (new_val, audit_id))
+    conn.commit()
+    conn.close()
+    return hq_get_state()
+
+@router.post("/api/hq/approvals/{item_id}/action")
+def hq_approval_action(item_id: int, req: ApprovalActionReq):
+    st = req.status.upper()
+    if st not in ("APPROVED", "HELD", "PENDING"):
+        raise HTTPException(400, "Invalid status")
+    conn = get_conn()
+    conn.execute("UPDATE hq_approvals SET status=? WHERE id=?", (st, item_id))
+    conn.commit()
+    conn.close()
+    return hq_get_state()
+
+@router.post("/api/hq/campaigns/add")
+def hq_add_campaign(req: CampaignAddReq):
+    if not req.name.strip():
+        raise HTTPException(400, "Campaign name zaroori hai")
+    conn = get_conn()
+    conn.execute(
+        "INSERT INTO hq_campaigns (name, platform, owner, goal, status, progress, created_at) VALUES (?, ?, ?, ?, 'ACTIVE', 25, ?)",
+        (req.name.strip(), req.platform.strip(), req.owner.strip(), req.goal.strip(), datetime.now().strftime("%d-%b %I:%M %p"))
+    )
+    conn.commit()
+    conn.close()
+    return hq_get_state()
+
+@router.post("/api/hq/run-all")
+async def hq_run_all(req: RunAgentReq):
+    from ai_engine import generate_agent_reply
+
+    roster = [
+        ("VISION", "Aryan (आर्यन)", "YouTube", "YouTube Title, Hook & SEO Tags", 91),
+        ("NOVA",   "Neha (नेहा)",   "Instagram", "Instagram Reel Caption & Saves Hook", 89),
+        ("ALEX",   "Arjun (अर्जुन)", "WhatsApp", "CEO Action Brief & Broadcast Draft", 87),
+        ("NEON",   "Aditya (आदित्य)", "Tech/Web", "App & Automation Improvement Plan", 90),
+        ("FINZO",  "Amit (अमित)",   "Finance", "API Spend & ROI Audit Note", 86)
+    ]
+    if req.agent_id != "ALL":
+        roster = [r for r in roster if r[0] == req.agent_id] or roster[:1]
+
+    conn = get_conn()
+    now = datetime.now().strftime("%d-%b %I:%M %p")
+    created = 0
+
+    for aid, aname, chan, title_prefix, base_sc in roster:
+        emp = conn.execute("SELECT system_prompt FROM company_employees WHERE id=?", (aid,)).fetchone()
+        sys_p = emp["system_prompt"] if emp else f"You are {aname} at Gautam AI Corp."
+        prompt = f"Create a crisp, ready-to-approve {chan} draft for: {req.topic}. Reply in 3 short Hinglish lines."
+        try:
+            reply, prov, _ = await generate_agent_reply(aid, sys_p, [], prompt, voice_mode=False)
+            if prov == "offline" or "dikkat" in reply.lower():
+                raise RuntimeError("offline")
+            draft = reply
+        except Exception:
+            draft = f"[{chan} Ready Draft] Topic: {req.topic}\n1) Strong 3-second Hindi hook + clear value.\n2) High-retention CTA aur clean tags ready for your approval."
+
+        conn.execute(
+            "INSERT INTO hq_approvals (agent_id, agent_name, channel, title, draft_text, grade, score, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)",
+            (aid, aname, chan, f"{title_prefix}", draft, _calc_grade(base_sc), base_sc, now)
+        )
+        created += 1
+
+    conn.commit()
+    conn.close()
+    state = hq_get_state()
+    state["created"] = created
+    return state

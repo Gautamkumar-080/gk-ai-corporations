@@ -1,0 +1,3464 @@
+﻿<!DOCTYPE html>
+<html lang="hi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GAUTAM AI CORPORATION — Virtual Company HQ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 99px; }
+    @keyframes walkIn { 0% { transform: translateX(-40px) scale(0.94); opacity: 0.2; } 100% { transform: translateX(0) scale(1); opacity: 1; } }
+    @keyframes breathe { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2px); } }
+    @keyframes rightArmTalk { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-28deg); } }
+    @keyframes leftArmTalk { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(18deg); } }
+    @keyframes mouthTalk { 0%, 100% { transform: scaleY(0.2); } 50% { transform: scaleY(1.2); } }
+    @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+    @keyframes wave { 0%,100% { height: 5px; } 50% { height: 20px; } }
+    .char-enter { animation: walkIn 0.5s ease-out; }
+    .char-body { animation: breathe 2.8s infinite ease-in-out; }
+    .arm-r-talk { transform-origin: 122px 92px; animation: rightArmTalk 0.55s infinite ease-in-out; }
+    .arm-l-talk { transform-origin: 78px 92px; animation: leftArmTalk 0.7s infinite ease-in-out; }
+    .mouth-talk { transform-origin: 100px 67px; animation: mouthTalk 0.2s infinite ease-in-out; }
+    .eye-blink { transform-origin: 100px 53px; animation: blink 4s infinite; }
+    .wave-bar { animation: wave 0.45s infinite ease-in-out; }
+  </style>
+</head>
+<body class="bg-[#050814] text-slate-100 select-none overflow-hidden font-sans">
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    const API = window.location.origin.startsWith("http") ? window.location.origin : "http://127.0.0.1:8000";
+    const FEMALE_IDS = ["SOPHIA", "ARIA", "PIXEL", "NOVA", "EMMA"];
+
+    const CHAR_STYLE = {
+      ALEX:   { skin: "#e0a984", hair: "#1e1b2e", suit: "#1e3a8a", pants: "#0f172a", tie: "#ef4444", bg1: "#0f172a", bg2: "#1e293b" },
+      NEON:   { skin: "#d89c74", hair: "#0f172a", suit: "#0f766e", pants: "#111827", tie: "#38bdf8", bg1: "#042f2e", bg2: "#0f172a" },
+      NOVA:   { skin: "#eab696", hair: "#2b1b17", suit: "#7e22ce", pants: "#1e1b4b", tie: "#f472b6", bg1: "#2e1065", bg2: "#0f172a" },
+      FINZO:  { skin: "#d4956a", hair: "#1f2937", suit: "#14532d", pants: "#0f172a", tie: "#facc15", bg1: "#052e16", bg2: "#0f172a" },
+      SOPHIA: { skin: "#efc1a1", hair: "#3b1f1a", suit: "#9f1239", pants: "#1f2937", tie: "#fda4af", bg1: "#4c0519", bg2: "#0f172a" },
+      VISION: { skin: "#dc9f76", hair: "#111827", suit: "#b91c1c", pants: "#0f172a", tie: "#fbbf24", bg1: "#450a0a", bg2: "#0f172a" },
+      LUCAS:  { skin: "#d89b72", hair: "#171717", suit: "#1d4ed8", pants: "#0f172a", tie: "#22d3ee", bg1: "#172554", bg2: "#0f172a" },
+      JARVIS: { skin: "#e2ab88", hair: "#1e293b", suit: "#334155", pants: "#0f172a", tie: "#60a5fa", bg1: "#0f172a", bg2: "#1e1b4b" }
+    };
+
+    function FullBodyCharacter({ empId, talking, size = "full" }) {
+      const isFemale = FEMALE_IDS.includes(empId);
+      const hasGlasses = ["NEON", "FINZO", "JARVIS", "ATLAS", "CYRUS", "ETHAN"].includes(empId);
+      const st = CHAR_STYLE[empId] || { skin: "#dfa57f", hair: "#18181b", suit: "#1e3a8a", pants: "#0f172a", tie: "#ef4444", bg1: "#0f172a", bg2: "#1e293b" };
+      const uid = `av_${empId}_${size}`;
+      return (
+        <svg viewBox="0 0 200 220" className={size === "small" ? "w-14 h-14 rounded-xl" : "w-full h-full char-enter"}>
+          <defs>
+            <linearGradient id={`${uid}_bg`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={st.bg1} />
+              <stop offset="100%" stopColor={st.bg2} />
+            </linearGradient>
+            <radialGradient id={`${uid}_glow`} cx="50%" cy="35%" r="55%">
+              <stop offset="0%" stopColor={st.tie} stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#020617" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Modern Studio Backdrop */}
+          <rect width="200" height="220" fill={`url(#${uid}_bg)`} />
+          <rect width="200" height="220" fill={`url(#${uid}_glow)`} />
+          <circle cx="165" cy="34" r="32" fill={st.tie} opacity="0.08" />
+          <circle cx="32" cy="170" r="38" fill="#38bdf8" opacity="0.06" />
+          <rect x="0" y="184" width="200" height="36" fill="#020617" opacity="0.55" />
+          <line x1="0" y1="184" x2="200" y2="184" stroke="#334155" strokeWidth="1" opacity="0.45" />
+          <ellipse cx="100" cy="197" rx="34" ry="6" fill="#000" opacity="0.45" />
+
+          <g className="char-body">
+            {/* Legs & Formal Shoes */}
+            <rect x="83" y="144" width="13" height="44" rx="6" fill={st.pants} />
+            <rect x="104" y="144" width="13" height="44" rx="6" fill={st.pants} />
+            <ellipse cx="88" cy="191" rx="9" ry="4.5" fill="#0f172a" stroke="#475569" strokeWidth="1" />
+            <ellipse cx="112" cy="191" rx="9" ry="4.5" fill="#0f172a" stroke="#475569" strokeWidth="1" />
+
+            {/* Left & Right Arms */}
+            <g className={talking ? "arm-l-talk" : ""}>
+              <path d="M 76 94 C 63 106, 59 123, 63 138" fill="none" stroke={st.suit} strokeWidth="12" strokeLinecap="round" />
+              <circle cx="63" cy="141" r="6" fill={st.skin} />
+            </g>
+            <g className={talking ? "arm-r-talk" : ""}>
+              <path d="M 124 94 C 137 106, 143 121, 140 135" fill="none" stroke={st.suit} strokeWidth="12" strokeLinecap="round" />
+              <circle cx="140" cy="138" r="6" fill={st.skin} />
+            </g>
+
+            {/* Female Back Hair (flows behind shoulders, NEVER covers chin/neck) */}
+            {isFemale && (
+              <path d="M 68 46 C 64 78, 63 104, 72 114 L 84 106 L 84 74 L 116 74 L 116 106 L 128 114 C 137 104, 136 78, 132 46 C 128 18, 72 18, 68 46 Z" fill={st.hair} />
+            )}
+
+            {/* Tailored Blazer & Shirt */}
+            <path d="M 74 90 C 74 83, 126 83, 126 90 L 122 147 L 78 147 Z" fill={st.suit} />
+            <polygon points="89,85 111,85 100,117" fill="#f8fafc" />
+            <polygon points="89,85 82,95 95,112" fill="#000" opacity="0.14" />
+            <polygon points="111,85 118,95 105,112" fill="#000" opacity="0.14" />
+            {!isFemale ? (
+              <polygon points="97.5,89 102.5,89 103.5,111 100,118 96.5,111" fill={st.tie} />
+            ) : (
+              <path d="M 91 91 Q 100 100 109 91" fill="none" stroke={st.tie} strokeWidth="2.8" strokeLinecap="round" />
+            )}
+
+            {/* Neck (drawn cleanly over shirt & back hair) */}
+            <rect x="93" y="72" width="14" height="16" rx="5" fill={st.skin} />
+            <path d="M 93 77 Q 100 82 107 77" fill="none" stroke="#000" strokeOpacity="0.14" strokeWidth="2" />
+
+            {/* Ears (+ subtle earrings for female) */}
+            <circle cx="77" cy="56" r="4.5" fill={st.skin} />
+            <circle cx="123" cy="56" r="4.5" fill={st.skin} />
+            {isFemale && <circle cx="77" cy="61.5" r="2" fill="#fde047" />}
+            {isFemale && <circle cx="123" cy="61.5" r="2" fill="#fde047" />}
+
+            {/* Face */}
+            <ellipse cx="100" cy="55" rx="22" ry="25" fill={st.skin} />
+
+            {/* Top Hair & Styling */}
+            {isFemale ? (
+              <g>
+                <path d="M 76 50 C 75 24, 125 24, 124 50 C 118 35, 106 32, 96 36 C 88 39, 81 44, 76 50 Z" fill={st.hair} />
+                <path d="M 76 47 C 74 56, 75 68, 79 75 C 77 62, 78 52, 81 44 Z" fill={st.hair} />
+                <path d="M 124 47 C 126 56, 125 68, 121 75 C 123 62, 122 52, 119 44 Z" fill={st.hair} />
+              </g>
+            ) : (
+              <path d="M 77 48 C 76 22, 124 21, 123 48 C 117 36, 105 32, 92 35 C 85 37, 80 41, 77 48 Z" fill={st.hair} />
+            )}
+
+            {/* Eyebrows */}
+            <path d="M 86 47 Q 91 45 96 47" fill="none" stroke={st.hair} strokeWidth="1.8" strokeLinecap="round" />
+            <path d="M 104 47 Q 109 45 114 47" fill="none" stroke={st.hair} strokeWidth="1.8" strokeLinecap="round" />
+
+            {/* Eyes */}
+            <g className="eye-blink">
+              <circle cx="91" cy="53" r="3" fill="#0f172a" />
+              <circle cx="92" cy="52" r="0.9" fill="#fff" />
+              <circle cx="109" cy="53" r="3" fill="#0f172a" />
+              <circle cx="110" cy="52" r="0.9" fill="#fff" />
+            </g>
+
+            {/* Glasses for Tech/Finance/Research */}
+            {hasGlasses && (
+              <g fill="none" stroke="#e2e8f0" strokeWidth="1.4" opacity="0.9">
+                <rect x="84" y="48.5" width="13.5" height="9" rx="2.5" />
+                <rect x="102.5" y="48.5" width="13.5" height="9" rx="2.5" />
+                <line x1="97.5" y1="53" x2="102.5" y2="53" />
+              </g>
+            )}
+
+            {/* Subtle Blush for Female */}
+            {isFemale && <ellipse cx="85" cy="60" rx="3.5" ry="2" fill="#f43f5e" opacity="0.18" />}
+            {isFemale && <ellipse cx="115" cy="60" rx="3.5" ry="2" fill="#f43f5e" opacity="0.18" />}
+
+            {/* Nose */}
+            <path d="M 100 54 L 98.5 60.5 L 101.5 60.5" fill="none" stroke="#9a6b4c" strokeWidth="1.3" strokeLinecap="round" />
+
+            {/* Mouth (Live Lip-Sync) */}
+            {talking ? (
+              <ellipse cx="100" cy="67.5" rx="6" ry="4.2" fill="#7f1d1d" className="mouth-talk" />
+            ) : (
+              <path d="M 93.5 66.5 Q 100 71.5 106.5 66.5" fill="none" stroke={isFemale ? "#be123c" : "#7c2d12"} strokeWidth="2" strokeLinecap="round" />
+            )}
+          </g>
+        </svg>
+      );
+    }
+
+    const ROLE_ALIASES = {
+      SOPHIA: ["hr", "हर", "एचआर", "priya", "प्रिया", "sophia"],
+      ALEX:   ["md", "arjun", "अर्जुन", "alex", "manager"],
+      JARVIS: ["pa", "kabir", "कबीर", "jarvis"],
+      NEON:   ["tech", "developer", "aditya", "आदित्य", "neon"],
+      LUCAS:  ["android", "rahul", "राहुल", "lucas"],
+      NOVA:   ["marketing", "neha", "नेहा", "nova"],
+      FINZO:  ["finance", "budget", "amit", "अमित", "finzo"],
+      VISION: ["youtube", "aryan", "आर्यन", "vision"],
+      PIXEL:  ["design", "kavya", "काव्या", "pixel"],
+      REX:    ["sales", "karan", "करण", "rex"],
+      ATLAS:  ["research", "vivek", "विवेक", "atlas"],
+      EMMA:   ["support", "meera", "मीरा", "emma"],
+      VICTOR: ["operations", "vikram", "विक्रम", "victor"],
+      ETHAN:  ["project", "rohan", "रोहन", "ethan"],
+      ARIA:   ["ui", "ux", "ananya", "अनन्या", "aria"],
+      SENTINEL: ["qa", "tester", "siddharth", "सिद्धार्थ", "sentinel"],
+      CYRUS:  ["security", "dev", "देव", "cyrus"],
+      RYAN:   ["editor", "varun", "वरुण", "ryan"],
+      LEO:    ["business", "nikhil", "निखिल", "leo"]
+    };
+
+    // === CABIN_API_START ===
+    function FolderBrowserCard({ initialData, onPreviewImage }) {
+      const [data, setData] = useState(initialData);
+      const [loading, setLoading] = useState(false);
+      const [collapsed, setCollapsed] = useState(false);
+      const [filterTxt, setFilterTxt] = useState("");
+      const [statusMsg, setStatusMsg] = useState("");
+
+      const openOnPc = async (targetPath, label) => {
+        try {
+          await fetch(`${API}/api/pc/open`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: targetPath })
+          });
+          setStatusMsg(`Opened: ${label}`);
+          setTimeout(() => setStatusMsg(""), 2000);
+        } catch {
+          setStatusMsg("Open fail hua");
+        }
+      };
+
+      const browseDir = async (dirPath, titleName) => {
+        setLoading(true);
+        try {
+          const res = await fetch(`${API}/api/pc/files?folder=${encodeURIComponent(dirPath)}`).then(r => r.json());
+          const mapped = (res.items || []).map(it => {
+            const ext = (it.name || "").toLowerCase().slice((it.name || "").lastIndexOf("."));
+            const isImg = !it.is_dir && [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"].includes(ext);
+            return { ...it, is_image: isImg, media_url: isImg ? `/api/pc/media?path=${encodeURIComponent(it.path)}` : null };
+          });
+          setData({
+            folder_name: titleName || dirPath,
+            current_path: res.current_path || dirPath,
+            total_count: mapped.length,
+            items: mapped
+          });
+        } catch {}
+        setLoading(false);
+      };
+
+      const shown = (data.items || []).filter(it =>
+        it.name.toLowerCase().includes(filterTxt.toLowerCase())
+      );
+
+      return (
+        <div className="mt-2 rounded-xl bg-[#070c1b] border border-indigo-500/40 overflow-hidden">
+          <div className="px-3 py-2 bg-[#0b132b] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-indigo-300 truncate">{data.folder_name} ({data.total_count ?? shown.length} items)</div>
+              <div className="text-[10px] text-slate-400 truncate max-w-md">{data.current_path}</div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {statusMsg && <span className="text-[10px] text-emerald-400 font-semibold">{statusMsg}</span>}
+              <button onClick={() => setCollapsed(c => !c)} className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200">{collapsed ? "Show" : "Hide"}</button>
+              <button onClick={() => openOnPc(data.current_path, data.folder_name)} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold">Open Explorer</button>
+              <button onClick={() => browseDir(data.current_path, data.folder_name)} className="px-2 py-1 rounded-lg bg-slate-800 text-[10px] font-bold text-slate-200">{loading ? "..." : "Refresh"}</button>
+            </div>
+          </div>
+          {!collapsed && (
+            <>
+              <div className="p-2 border-b border-slate-800/80 flex items-center gap-1.5 flex-wrap">
+                {["Downloads", "Desktop", "Documents", "Videos", "Pictures", "Workspace"].map(f => (
+                  <button key={f} onClick={() => browseDir(f, f)} className={`px-2 py-0.5 rounded text-[10px] font-semibold ${data.folder_name === f ? "bg-red-600 text-white" : "bg-slate-800 text-slate-300"}`}>{f}</button>
+                ))}
+                <input value={filterTxt} onChange={e => setFilterTxt(e.target.value)} placeholder="Filter..." className="ml-auto px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-white outline-none w-28" />
+              </div>
+              <div className="max-h-52 overflow-y-auto divide-y divide-slate-800/60">
+                {shown.map((it, i) => (
+                  <div key={i} className="px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-slate-800/40 text-[11px]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {it.is_image && it.media_url && (
+                        <img
+                          src={`${API}${it.media_url}`}
+                          alt={it.name}
+                          onClick={() => onPreviewImage && onPreviewImage({ name: it.name, path: it.path, url: it.media_url, size_mb: it.size_mb })}
+                          className="w-8 h-8 rounded object-cover border border-slate-700 cursor-pointer shrink-0"
+                        />
+                      )}
+                      <span className="truncate text-slate-100">{it.is_dir ? "[DIR] " : ""}{it.name}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!it.is_dir && <span className="text-[10px] text-slate-400">{it.size_mb} MB</span>}
+                      {it.is_image && it.media_url && (
+                        <button
+                          onClick={() => onPreviewImage && onPreviewImage({ name: it.name, path: it.path, url: it.media_url, size_mb: it.size_mb })}
+                          className="px-2 py-0.5 rounded bg-pink-600 hover:bg-pink-500 text-[10px] font-bold text-white"
+                        >View</button>
+                      )}
+                      {it.is_dir ? (
+                        <button onClick={() => browseDir(it.path, it.name)} className="px-2 py-0.5 rounded bg-indigo-600 text-[10px] font-bold text-white">Browse</button>
+                      ) : (
+                        <button onClick={() => openOnPc(it.path, it.name)} className="px-2 py-0.5 rounded bg-emerald-600/80 text-[10px] font-bold text-white">Open</button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      );
+    }
+
+    function PhotoGalleryCard({ initialData, onPreviewImage }) {
+      const [data, setData] = useState(initialData);
+      const [curIdx, setCurIdx] = useState(0);
+      const [showStrip, setShowStrip] = useState(!initialData.single_mode);
+      const [loading, setLoading] = useState(false);
+      const [note, setNote] = useState("");
+
+      const items = data.items || [];
+      const active = items[curIdx] || items[0] || null;
+
+      const switchFolder = async (folderName) => {
+        setLoading(true);
+        try {
+          const res = await fetch(`${API}/api/pc/images?folder=${encodeURIComponent(folderName)}&limit=24`).then(r => r.json());
+          setData({ ...data, folder_name: folderName, total_count: res.total_count || 0, items: res.items || [] });
+          setCurIdx(0);
+        } catch {}
+        setLoading(false);
+      };
+
+      const openOnPc = async (filePath) => {
+        await fetch(`${API}/api/pc/open`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: filePath })
+        });
+        setNote("PC mein khol diya!");
+        setTimeout(() => setNote(""), 1800);
+      };
+
+      return (
+        <div className="mt-2 rounded-2xl bg-[#070c1b] border border-pink-500/40 overflow-hidden">
+          <div className="px-3 py-2 bg-[#160b24] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="font-bold text-pink-300 truncate">
+              {data.folder_name} Photos ({items.length})
+            </div>
+            <div className="flex items-center gap-1 flex-wrap">
+              {["Downloads", "Pictures", "Screenshots", "Desktop", "Workspace"].map(f => (
+                <button key={f} onClick={() => switchFolder(f)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold ${data.folder_name === f ? "bg-pink-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}>
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="p-6 text-center text-xs text-slate-400">Photos load ho rahi hain...</div>
+          ) : !active ? (
+            <div className="p-5 text-center text-xs text-slate-400">Is folder mein koi image nahi mili. Upar se doosra folder select karein.</div>
+          ) : (
+            <div className="p-3 space-y-2.5">
+              <div className="relative rounded-xl bg-black/70 border border-slate-800 flex items-center justify-center overflow-hidden">
+                <img
+                  src={`${API}${active.url}`}
+                  alt={active.name}
+                  onClick={() => onPreviewImage && onPreviewImage(active)}
+                  className="max-h-72 w-auto object-contain cursor-zoom-in"
+                />
+                {items.length > 1 && (
+                  <>
+                    <button onClick={() => setCurIdx(i => (i - 1 + items.length) % items.length)}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-full bg-black/75 hover:bg-pink-600 text-white text-xs font-bold">
+                      &lt;
+                    </button>
+                    <button onClick={() => setCurIdx(i => (i + 1) % items.length)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-full bg-black/75 hover:bg-pink-600 text-white text-xs font-bold">
+                      &gt;
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="min-w-0">
+                  <div className="font-bold text-white truncate max-w-xs" title={active.name}>{active.name}</div>
+                  <div className="text-[10px] text-slate-400">{active.size_mb} MB · {active.modified} · ({curIdx + 1}/{items.length})</div>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {note && <span className="text-[10px] text-emerald-400 font-semibold">{note}</span>}
+                  <button onClick={() => onPreviewImage && onPreviewImage(active)} className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold">Zoom</button>
+                  <button onClick={() => openOnPc(active.path)} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold">Open PC</button>
+                  {items.length > 1 && (
+                    <button onClick={() => setShowStrip(s => !s)} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">
+                      {showStrip ? "Hide Strip" : `All (${items.length})`}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {showStrip && items.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {items.map((img, i) => (
+                    <img
+                      key={i}
+                      src={`${API}${img.url}`}
+                      alt={img.name}
+                      onClick={() => setCurIdx(i)}
+                      className={`w-14 h-14 rounded-lg object-cover cursor-pointer shrink-0 border-2 ${i === curIdx ? "border-pink-500" : "border-slate-800 opacity-70 hover:opacity-100"}`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function YouTubeTrendingCard({ items }) {
+      return (
+        <div className="mt-2 rounded-xl bg-[#070c1b] border border-red-500/40 overflow-hidden">
+          <div className="px-3 py-2 bg-[#1a0b12] border-b border-slate-800 text-xs font-bold text-red-400">
+            YouTube India Trending (Live)
+          </div>
+          <div className="divide-y divide-slate-800/70 max-h-56 overflow-y-auto">
+            {items.map((v, idx) => (
+              <div key={v.id || idx} className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] hover:bg-slate-800/40">
+                <div className="min-w-0">
+                  <div className="font-semibold text-white truncate">#{idx + 1} {v.title}</div>
+                  <div className="text-[10px] text-slate-400">{v.channel} · {Number(v.views || 0).toLocaleString("en-IN")} views</div>
+                </div>
+                <a href={v.url} target="_blank" className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold shrink-0">Watch</a>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function CabinChatView({
+      employees, selectedEmp, setSelectedEmp, getEmp,
+      speakAsync, stopVoice, startListening, finishAndSendSpeech,
+      voiceState, activeTalker, liveHeard, micError, ceoMicMuted, refresh
+    }) {
+      const [messages, setMessages] = useState([]);
+      const [input, setInput] = useState("");
+      const [busy, setBusy] = useState(false);
+      const [autoVoice, setAutoVoice] = useState(false);
+      const [sidebarOpen, setSidebarOpen] = useState(true);
+      const [empFilter, setEmpFilter] = useState("");
+      const [deptFilter, setDeptFilter] = useState("All");
+      const [pinnedIds, setPinnedIds] = useState(() => {
+        try { return JSON.parse(localStorage.getItem("gautam_pinned_emps") || '["ALEX","NOVA","NEON"]'); }
+        catch { return ["ALEX", "NOVA", "NEON"]; }
+      });
+      const [toneMode, setToneMode] = useState("normal");
+      const [msgSearch, setMsgSearch] = useState("");
+      const [showSearch, setShowSearch] = useState(false);
+      const [showInfo, setShowInfo] = useState(false);
+      const [showTaskBox, setShowTaskBox] = useState(false);
+      const [showFoldersBar, setShowFoldersBar] = useState(false);
+      const [taskInput, setTaskInput] = useState("");
+      const [taskBusy, setTaskBusy] = useState(false);
+      const [wsFiles, setWsFiles] = useState([]);
+      const [showFilePicker, setShowFilePicker] = useState(false);
+      const [attachedFile, setAttachedFile] = useState(null);
+      const [delegateIdx, setDelegateIdx] = useState(null);
+      const [copiedIdx, setCopiedIdx] = useState(null);
+      const [toast, setToast] = useState("");
+      const [lightboxImg, setLightboxImg] = useState(null);
+
+      // REAL HUMAN HANDS-FREE LIVE VOICE CALL STATE
+      const [liveCall, setLiveCall] = useState(false);
+      const [handsFree, setHandsFree] = useState(true);
+      const [callPhase, setCallPhase] = useState("idle"); // listening | thinking | speaking | idle
+      const [callHeard, setCallHeard] = useState("");
+      const [callReply, setCallReply] = useState("");
+      const [callError, setCallError] = useState("");
+      const [callHistory, setCallHistory] = useState([]);
+      const [callMeta, setCallMeta] = useState({ provider: "", ms: null });
+      const [callQuickInput, setCallQuickInput] = useState("");
+      const [callMicMuted, setCallMicMuted] = useState(false);
+      const [callSpeed, setCallSpeed] = useState(1.0);
+      const [callSeconds, setCallSeconds] = useState(0);
+
+      const endRef = useRef(null);
+      const abortRef = useRef(null);
+      const inputRef = useRef(null);
+      const liveCallRef = useRef(false);
+      const handsFreeRef = useRef(true);
+      const callMicMutedRef = useRef(false);
+      const selectedEmpRef = useRef(selectedEmp);
+      const callRecRef = useRef(null);
+      const callAudioRef = useRef(null);
+      const silenceTimerRef = useRef(null);
+      const callBufRef = useRef("");
+      const callLogEndRef = useRef(null);
+
+      useEffect(() => { liveCallRef.current = liveCall; }, [liveCall]);
+      useEffect(() => { handsFreeRef.current = handsFree; }, [handsFree]);
+      useEffect(() => { callMicMutedRef.current = callMicMuted; }, [callMicMuted]);
+      useEffect(() => { selectedEmpRef.current = selectedEmp; }, [selectedEmp]);
+      useEffect(() => { callLogEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [callHistory, callHeard]);
+
+      useEffect(() => {
+        if (!liveCall) { setCallSeconds(0); return; }
+        const iv = setInterval(() => setCallSeconds(s => s + 1), 1000);
+        return () => clearInterval(iv);
+      }, [liveCall]);
+
+      const emp = getEmp(selectedEmp);
+      const isTalking = (activeTalker === selectedEmp && voiceState === "speaking") || (liveCall && callPhase === "speaking");
+      const flash = (t) => { setToast(t); setTimeout(() => setToast(""), 2200); };
+      const fmtDur = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+      const loadChat = async (id) => {
+        try {
+          const data = await fetch(`${API}/api/chat/${id}`).then(r => r.json());
+          setMessages(Array.isArray(data) ? data : []);
+        } catch {
+          setMessages([]);
+        }
+      };
+
+      const loadWsFiles = async () => {
+        try {
+          const fl = await fetch(`${API}/api/workspace/files`).then(r => r.json());
+          setWsFiles(Array.isArray(fl) ? fl : []);
+        } catch {}
+      };
+
+      useEffect(() => { loadChat(selectedEmp); setShowTaskBox(false); setDelegateIdx(null); }, [selectedEmp]);
+      useEffect(() => { loadWsFiles(); }, []);
+      useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
+
+      const stopCallMedia = () => {
+        if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }
+        if (callRecRef.current) { try { callRecRef.current.onend = null; callRecRef.current.stop(); } catch {} callRecRef.current = null; }
+        if (callAudioRef.current) { try { callAudioRef.current.pause(); } catch {} callAudioRef.current = null; }
+      };
+
+      const speakInCall = (text, voice) => new Promise(async (resolve) => {
+        if (!liveCallRef.current || !text) return resolve();
+        setCallPhase("speaking");
+        try {
+          const fd = new FormData();
+          fd.append("text", text);
+          fd.append("voice", voice || getEmp(selectedEmpRef.current).voice || "hi-IN-MadhurNeural");
+          const blob = await fetch(`${API}/api/voice/tts`, { method: "POST", body: fd }).then(r => r.blob());
+          if (!liveCallRef.current) return resolve();
+          const audio = new Audio(URL.createObjectURL(blob));
+          audio.playbackRate = callSpeed;
+          callAudioRef.current = audio;
+          audio.onended = () => {
+            callAudioRef.current = null;
+            setCallPhase("idle");
+            resolve();
+            if (liveCallRef.current && handsFreeRef.current && !callMicMutedRef.current) {
+              setTimeout(() => startCallListening(), 280);
+            }
+          };
+          audio.onerror = () => { callAudioRef.current = null; setCallPhase("idle"); resolve(); };
+          await audio.play();
+        } catch {
+          setCallPhase("idle");
+          resolve();
+        }
+      });
+
+      const handleCallUtterance = async (spokenText) => {
+        const clean = (spokenText || "").trim();
+        if (!clean || !liveCallRef.current) return;
+        const curId = selectedEmpRef.current;
+        const curEmp = getEmp(curId);
+        stopCallMedia();
+        setCallHeard("");
+        setCallError("");
+        setCallQuickInput("");
+        setCallPhase("thinking");
+        setCallHistory(prev => [...prev.slice(-6), { who: "You", text: clean }]);
+        setMessages(prev => [...prev, { sender: "owner", message: clean, raw: clean, created_at: new Date().toISOString() }]);
+        try {
+          const res = await fetch(`${API}/api/chat/live`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employee_id: curId, message: clean, voice_mode: true })
+          }).then(r => r.json());
+          const replyText = res.reply || "Ji Gautam Sir, boliye.";
+          const isOffline = res.provider === "offline";
+          setCallMeta({ provider: res.provider || "gemini", ms: res.latency_ms || null });
+          setMessages(prev => [...prev, {
+            sender: "employee",
+            message: replyText,
+            provider: res.provider || "gemini",
+            cost_inr: res.cost_inr || 0,
+            latency_ms: res.latency_ms || null,
+            folder_view: res.folder_view || null,
+            youtube_view: res.youtube_view || null,
+            image_view: res.image_view || null,
+            created_at: new Date().toISOString()
+          }]);
+          refresh();
+          if (isOffline) {
+            setCallError(replyText);
+            setCallPhase("idle");
+            return;
+          }
+          setCallReply(replyText);
+          setCallHistory(prev => [...prev.slice(-6), { who: curEmp.name.split(" ")[0], text: replyText }]);
+          await speakInCall(replyText, res.voice || curEmp.voice);
+        } catch (err) {
+          setCallError("Connection error: " + err.message);
+          setCallPhase("idle");
+        }
+      };
+
+      const startCallListening = async () => {
+        if (!liveCallRef.current || callMicMutedRef.current) return;
+        stopCallMedia();
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { setCallError("Live mic sirf Chrome/Edge mein chalta hai."); return; }
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          s.getTracks().forEach(t => t.stop());
+        } catch {
+          setCallError("Mic permission allow karein."); return;
+        }
+        const rec = new SR();
+        rec.lang = "hi-IN";
+        rec.continuous = true;
+        rec.interimResults = true;
+        callBufRef.current = "";
+        setCallHeard("");
+        setCallPhase("listening");
+
+        rec.onresult = (e) => {
+          let full = "";
+          for (let i = 0; i < e.results.length; i++) full += e.results[i][0].transcript + " ";
+          const trimmed = full.trim();
+          callBufRef.current = trimmed;
+          setCallHeard(trimmed);
+
+          if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+          if (handsFreeRef.current && trimmed.length >= 2) {
+            silenceTimerRef.current = setTimeout(() => {
+              const toSend = callBufRef.current.trim();
+              if (toSend && liveCallRef.current) handleCallUtterance(toSend);
+            }, 1850);
+          }
+        };
+        rec.onerror = (e) => {
+          if (e.error === "no-speech" && liveCallRef.current && handsFreeRef.current && !callMicMutedRef.current) {
+            setTimeout(() => startCallListening(), 400);
+          }
+        };
+        rec.onend = () => {
+          if (liveCallRef.current && handsFreeRef.current && !callMicMutedRef.current && callPhase === "listening" && !callBufRef.current.trim()) {
+            setTimeout(() => startCallListening(), 350);
+          }
+        };
+        callRecRef.current = rec;
+        rec.start();
+      };
+
+      const startCabinCall = async (targetId = null) => {
+        stopVoice();
+        stopCallMedia();
+        const useId = targetId || selectedEmp;
+        if (targetId) {
+          setSelectedEmp(targetId);
+          selectedEmpRef.current = targetId;
+        }
+        const targetEmp = getEmp(useId);
+        setLiveCall(true);
+        liveCallRef.current = true;
+        setCallError("");
+        setCallMicMuted(false);
+        callMicMutedRef.current = false;
+        const firstName = targetEmp.name.split(" ")[0];
+        const greet = `Haan Gautam Sir, ${firstName} bol ${FEMALE_IDS.includes(useId) ? "rahi hoon" : "raha hoon"}. Boliye sir, kya chal raha hai?`;
+        setCallReply(greet);
+        setCallHistory([{ who: firstName, text: greet }]);
+        await speakInCall(greet, targetEmp.voice);
+      };
+
+      const switchCallEmployee = async (newId) => {
+        if (!newId || newId === selectedEmpRef.current) return;
+        await startCabinCall(newId);
+      };
+
+      const endCabinCall = () => {
+        liveCallRef.current = false;
+        stopCallMedia();
+        stopVoice();
+        setLiveCall(false);
+        setCallPhase("idle");
+        setCallHeard("");
+        setCallError("");
+      };
+
+      const interruptAndListen = () => {
+        setCallMicMuted(false);
+        callMicMutedRef.current = false;
+        stopCallMedia();
+        startCallListening();
+      };
+
+      // Spacebar shortcut inside Live Call to interrupt/talk immediately
+      useEffect(() => {
+        if (!liveCall) return;
+        const onKey = (ev) => {
+          if (ev.code === "Space" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
+            ev.preventDefault();
+            if (callPhase === "listening" && callBufRef.current.trim()) {
+              handleCallUtterance(callBufRef.current);
+            } else {
+              interruptAndListen();
+            }
+          }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+      }, [liveCall, callPhase]);
+
+      const togglePin = (id, ev) => {
+        ev.stopPropagation();
+        setPinnedIds(prev => {
+          const next = prev.includes(id) ? prev.filter(x => x !== id) : [id, ...prev];
+          try { localStorage.setItem("gautam_pinned_emps", JSON.stringify(next)); } catch {}
+          return next;
+        });
+      };
+
+      const attachWorkspaceFile = async (name) => {
+        try {
+          const content = await fetch(`${API}/api/workspace/read/${encodeURIComponent(name)}`).then(r => r.text());
+          setAttachedFile({ name, content: content.slice(0, 3500) });
+          setShowFilePicker(false);
+          flash(`Attached: ${name}`);
+        } catch {
+          flash("File read nahi ho payi");
+        }
+      };
+
+      const buildPayloadMessage = (rawText) => {
+        const modeHints = {
+          normal: "",
+          short: "[Reply in 2 short Hinglish lines only] ",
+          critic: "[Honest Critic Mode: seedha risks, mistakes aur better alternative batao] ",
+          plan: "[Step-by-step Action Plan Mode: numbered steps aur timeline do] "
+        };
+        let out = (modeHints[toneMode] || "") + rawText;
+        if (attachedFile) out += `\n\n[ATTACHED WORKSPACE FILE: ${attachedFile.name}]\n${attachedFile.content}`;
+        return out;
+      };
+
+      const cancelRequest = () => {
+        if (abortRef.current) { try { abortRef.current.abort(); } catch {} abortRef.current = null; }
+        setBusy(false);
+        flash("Cancel ho gaya");
+      };
+
+      const sendMsg = async (customText, forceVoice = false) => {
+        const text = (customText !== undefined ? customText : input).trim();
+        if (!text || busy) return;
+        stopVoice();
+        const payloadText = buildPayloadMessage(text);
+        const displayMsg = attachedFile ? `${text}\n[File: ${attachedFile.name}]` : text;
+        setInput("");
+        if (inputRef.current) inputRef.current.style.height = "42px";
+        setAttachedFile(null);
+        setBusy(true);
+        setMessages(prev => [...prev, { sender: "owner", message: displayMsg, raw: text, created_at: new Date().toISOString() }]);
+
+        const ctrl = new AbortController();
+        abortRef.current = ctrl;
+        try {
+          const res = await fetch(`${API}/api/chat/live`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employee_id: selectedEmp, message: payloadText, voice_mode: autoVoice || forceVoice }),
+            signal: ctrl.signal
+          }).then(r => r.json());
+          setMessages(prev => [...prev, {
+            sender: "employee",
+            message: res.reply || "Koi response nahi mila.",
+            provider: res.provider || "unknown",
+            cost_inr: res.cost_inr || 0,
+            latency_ms: res.latency_ms || null,
+            folder_view: res.folder_view || null,
+            youtube_view: res.youtube_view || null,
+            image_view: res.image_view || null,
+            created_at: new Date().toISOString()
+          }]);
+          refresh();
+          if ((autoVoice || forceVoice) && res.reply) {
+            await speakAsync(res.reply, res.voice || emp.voice, selectedEmp);
+          }
+        } catch (err) {
+          if (err.name !== "AbortError") {
+            setMessages(prev => [...prev, { sender: "employee", message: "Connection error: " + err.message, provider: "offline", created_at: new Date().toISOString() }]);
+          }
+        } finally {
+          abortRef.current = null;
+          setBusy(false);
+        }
+      };
+
+      const regenerateLast = async () => {
+        const lastOwner = [...messages].reverse().find(m => m.sender === "owner");
+        if (!lastOwner || busy) return;
+        await sendMsg(lastOwner.raw || lastOwner.message);
+      };
+
+      const delegateMessage = async (targetId, msgText) => {
+        const target = getEmp(targetId);
+        setDelegateIdx(null);
+        flash(`${target.name.split(" ")[0]} ko forward kiya ja raha hai...`);
+        const forwarded = `[CEO ne ${emp.name.split(" ")[0]} ki chat se yeh kaam aapko delegate kiya hai]:\n${msgText}`;
+        setSelectedEmp(targetId);
+        try {
+          await fetch(`${API}/api/chat/live`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employee_id: targetId, message: forwarded, voice_mode: false })
+          });
+          loadChat(targetId);
+          refresh();
+        } catch { flash("Delegate failed"); }
+      };
+
+      const clearChat = async () => {
+        if (!window.confirm(`${emp.name} ki poori chat clear karein?`)) return;
+        await fetch(`${API}/api/chat/${selectedEmp}`, { method: "DELETE" });
+        setMessages([]);
+        flash("Chat clear ho gayi");
+      };
+
+      const exportChat = () => {
+        if (!messages.length) return;
+        const txt = messages.map(m => `[${m.created_at ? m.created_at.slice(11, 16) : "--:--"}] ${m.sender === "owner" ? "Gautam Sir (CEO)" : emp.name}: ${m.message}`).join("\n\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" }));
+        a.download = `CabinChat_${selectedEmp}_${Date.now()}.txt`;
+        a.click();
+      };
+
+      const saveReplyFile = (text, idx) => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+        a.download = `${selectedEmp}_reply_${idx + 1}.txt`;
+        a.click();
+        flash("File download ho gayi");
+      };
+
+      const copyMsg = (text, idx) => {
+        try { navigator.clipboard.writeText(text); setCopiedIdx(idx); setTimeout(() => setCopiedIdx(null), 1500); } catch {}
+      };
+
+      const assignRealTask = async () => {
+        if (!taskInput.trim() || taskBusy) return;
+        setTaskBusy(true);
+        try {
+          const res = await fetch(`${API}/api/work/execute`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employee_id: selectedEmp, task_title: taskInput.trim(), file_name: "" })
+          }).then(r => r.json());
+          setMessages(prev => [...prev,
+            { sender: "owner", message: `[REAL TASK] ${taskInput.trim()}`, created_at: new Date().toISOString() },
+            { sender: "employee", message: `Task complete! File saved: workspace/${res.file}\n\n${(res.output || "").slice(0, 500)}`, provider: res.provider, created_at: new Date().toISOString() }
+          ]);
+          setTaskInput(""); setShowTaskBox(false); loadWsFiles(); refresh(); flash(`Saved: ${res.file}`);
+        } catch { flash("Task failed"); }
+        setTaskBusy(false);
+      };
+
+      const fmtClock = (iso) => {
+        if (!iso) return "";
+        try { return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; }
+      };
+
+      const deptRank = { "Executive Management": 1, "Technology": 2, "Creative": 3, "Business": 4 };
+      const idRank = { ALEX: 1, JARVIS: 2, SOPHIA: 3, NEON: 4, NOVA: 5, FINZO: 6, VISION: 7 };
+
+      const sortedEmps = [...employees]
+        .filter(e => deptFilter === "All" || e.department === deptFilter)
+        .filter(e => `${e.name} ${e.designation} ${e.department}`.toLowerCase().includes(empFilter.toLowerCase()))
+        .sort((a, b) => {
+          const pa = pinnedIds.includes(a.id) ? 0 : 1;
+          const pb = pinnedIds.includes(b.id) ? 0 : 1;
+          if (pa !== pb) return pa - pb;
+          const da = deptRank[a.department] || 9;
+          const db = deptRank[b.department] || 9;
+          if (da !== db) return da - db;
+          return (idRank[a.id] || 99) - (idRank[b.id] || 99);
+        });
+
+      const shownMsgs = msgSearch.trim()
+        ? messages.filter(m => (m.message || "").toLowerCase().includes(msgSearch.toLowerCase()))
+        : messages;
+
+      const quickChips = [
+        "Latest pic dikhao",
+        "Downloads folder dikhao",
+        "Desktop folder dikhao",
+        "YouTube trending batao",
+        "Aaj ka status batao"
+      ];
+
+      return (
+        <div className="flex-1 flex overflow-hidden bg-[#050814] relative">
+          {/* FULLSCREEN IMAGE LIGHTBOX */}
+          {lightboxImg && (
+            <div onClick={() => setLightboxImg(null)} className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
+              <div onClick={e => e.stopPropagation()} className="max-w-4xl w-full bg-[#0b1224] border border-pink-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+                <div className="px-4 py-3 bg-[#0f172a] border-b border-slate-800 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-white truncate">{lightboxImg.name}</div>
+                    {lightboxImg.path && <div className="text-[10px] text-slate-400 truncate">{lightboxImg.path}</div>}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {lightboxImg.path && (
+                      <button
+                        onClick={async () => {
+                          await fetch(`${API}/api/pc/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: lightboxImg.path }) });
+                          flash("PC mein khol diya!");
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+                      >Open in PC</button>
+                    )}
+                    <button onClick={() => setLightboxImg(null)} className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold">Close</button>
+                  </div>
+                </div>
+                <div className="flex-1 bg-black flex items-center justify-center p-4 overflow-auto">
+                  <img src={`${API}${lightboxImg.url}`} alt={lightboxImg.name} className="max-h-[76vh] max-w-full object-contain rounded-xl" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* REAL HUMAN HANDS-FREE LIVE VOICE CALL OVERLAY */}
+          {liveCall && (
+            <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="w-full max-w-2xl bg-[#0b1224] border border-emerald-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+                {/* Top Studio Call Bar */}
+                <div className="px-5 py-3 bg-[#0f172a] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${callPhase === "listening" ? "bg-amber-400 animate-ping" : callPhase === "speaking" ? "bg-emerald-400 animate-pulse" : callPhase === "thinking" ? "bg-indigo-400 animate-pulse" : "bg-slate-500"}`}></span>
+                    <span className="font-bold text-white uppercase tracking-wide text-[11px]">
+                      {callPhase === "listening" ? "Listening..." : callPhase === "thinking" ? "Thinking..." : callPhase === "speaking" ? "Speaking..." : "Live Studio Call"}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-900 font-mono text-emerald-400 text-[10px] font-bold">{fmtDur(callSeconds)}</span>
+                    {callMeta.provider && (
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-600/20 text-indigo-300 text-[10px] font-bold uppercase">
+                        {callMeta.provider}{callMeta.ms ? ` · ${(callMeta.ms / 1000).toFixed(1)}s` : ""}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedEmp}
+                      onChange={e => switchCallEmployee(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 outline-none"
+                      title="Switch employee mid-call"
+                    >
+                      {employees.map(e => <option key={e.id} value={e.id}>Switch: {e.name}</option>)}
+                    </select>
+                    <button onClick={endCabinCall} className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold">End</button>
+                  </div>
+                </div>
+
+                {/* Middle Split: Character Stage + Live Call Feed */}
+                <div className="p-5 grid grid-cols-1 md:grid-cols-5 gap-4 overflow-y-auto">
+                  {/* Left: Animated Character */}
+                  <div className="md:col-span-2 flex flex-col items-center text-center gap-2.5">
+                    <div className={`w-full h-56 rounded-2xl overflow-hidden border-2 relative transition ${callPhase === "speaking" ? "border-emerald-400 shadow-lg shadow-emerald-500/25" : callPhase === "listening" ? "border-amber-400 shadow-lg shadow-amber-500/20" : "border-slate-700"}`}>
+                      <FullBodyCharacter empId={selectedEmp} talking={callPhase === "speaking"} />
+                      {(callPhase === "speaking" || callPhase === "listening") && (
+                        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex gap-1 items-end bg-black/75 px-3 py-1.5 rounded-full">
+                          {[1,2,3,4,5,6].map(i => (
+                            <div key={i} className={`w-1 rounded-full wave-bar ${callPhase === "listening" ? "bg-amber-400" : "bg-emerald-400"}`} style={{ animationDelay: `${i * 0.08}s` }}></div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-base font-bold text-white">{emp.name}</div>
+                      <div className="text-[11px] text-slate-400">{emp.designation}</div>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-1.5 text-[10px]">
+                      <button
+                        onClick={() => setHandsFree(h => !h)}
+                        className={`px-2.5 py-1 rounded-full font-bold ${handsFree ? "bg-emerald-600/25 text-emerald-300 border border-emerald-500/40" : "bg-slate-800 text-slate-400"}`}
+                      >{handsFree ? "Hands-Free: ON" : "Hands-Free: OFF"}</button>
+                      <select
+                        value={callSpeed}
+                        onChange={e => setCallSpeed(parseFloat(e.target.value))}
+                        className="px-2 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-200 outline-none"
+                      >
+                        <option value="0.9">0.9x</option>
+                        <option value="1">1.0x</option>
+                        <option value="1.15">1.15x</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Right: Live Conversation Feed & Quick Actions */}
+                  <div className="md:col-span-3 flex flex-col gap-2.5 min-h-[260px]">
+                    <div className="flex-1 rounded-2xl bg-[#050814] border border-slate-800 p-3 space-y-2 overflow-y-auto max-h-56 text-xs">
+                      {callHistory.map((item, i) => (
+                        <div key={i} className={`p-2 rounded-xl ${item.who === "You" ? "bg-red-600/20 border border-red-500/30 text-rose-100 ml-6" : "bg-slate-900 border border-slate-800 text-slate-200 mr-4"}`}>
+                          <div className="text-[10px] font-bold text-slate-400 mb-0.5">{item.who}</div>
+                          <div className="leading-relaxed select-text">{item.text}</div>
+                        </div>
+                      ))}
+                      {callHeard && (
+                        <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold ml-6">
+                          Sun raha hoon: "{callHeard}"
+                        </div>
+                      )}
+                      {callError && (
+                        <div className="p-2.5 rounded-xl bg-red-600/15 border border-red-500/40 text-red-300 text-[11px] select-text">
+                          {callError}
+                        </div>
+                      )}
+                      <div ref={callLogEndRef} />
+                    </div>
+
+                    {/* 1-Tap Voice Quick Chips */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {["YouTube trending batao", "Downloads folder dikhao", "Aaj ka plan batao", "Short mein batao"].map(q => (
+                        <button key={q} onClick={() => handleCallUtterance(q)} className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-indigo-600 text-[10px] font-semibold text-slate-200 transition">
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Type inside call if mic is noisy */}
+                    <div className="flex gap-1.5">
+                      <input
+                        value={callQuickInput}
+                        onChange={e => setCallQuickInput(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && handleCallUtterance(callQuickInput)}
+                        placeholder="Ya yahan type karke poochhein..."
+                        className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs outline-none"
+                      />
+                      <button onClick={() => handleCallUtterance(callQuickInput)} className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Ask</button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Call Controller Bar */}
+                <div className="px-5 py-3 bg-[#0f172a] border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        const next = !callMicMuted;
+                        setCallMicMuted(next);
+                        callMicMutedRef.current = next;
+                        if (next && callPhase === "listening") { stopCallMedia(); setCallPhase("idle"); }
+                      }}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold ${callMicMuted ? "bg-red-600 text-white" : "bg-slate-800 hover:bg-slate-700 text-slate-200"}`}
+                    >{callMicMuted ? "Mic Muted" : "Mute Mic"}</button>
+                    {callReply && (
+                      <button onClick={() => speakInCall(callReply, emp.voice)} className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold text-slate-200">
+                        Replay
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {callPhase === "listening" ? (
+                      <button onClick={() => handleCallUtterance(callBufRef.current)} className="px-5 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold">
+                        Send Now
+                      </button>
+                    ) : (
+                      <button onClick={interruptAndListen} className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                        {callPhase === "speaking" ? "Interrupt & Bolein" : "Bolein"}
+                      </button>
+                    )}
+                    <button onClick={endCabinCall} className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold">
+                      End Call
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Collapsible Left Cabins Panel */}
+          {sidebarOpen && (
+            <div className="w-56 bg-[#080d1d] border-r border-slate-800 flex flex-col shrink-0">
+              <div className="p-2.5 border-b border-slate-800 space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-bold text-slate-200">Cabins ({sortedEmps.length})</span>
+                  <button onClick={() => setSidebarOpen(false)} className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300">Hide</button>
+                </div>
+                <input value={empFilter} onChange={e => setEmpFilter(e.target.value)} placeholder="Search name / role..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs outline-none focus:border-red-500" />
+                <div className="flex gap-1 flex-wrap">
+                  {[["All","All"],["Executive Management","Exec"],["Technology","Tech"],["Creative","Creative"],["Business","Biz"]].map(([val, lbl]) => (
+                    <button key={val} onClick={() => setDeptFilter(val)} className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${deptFilter === val ? "bg-red-600 text-white" : "bg-slate-800/80 text-slate-400 hover:text-white"}`}>{lbl}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
+                {sortedEmps.map(e => {
+                  const pinned = pinnedIds.includes(e.id);
+                  return (
+                    <div key={e.id} onClick={() => setSelectedEmp(e.id)}
+                      className={`w-full flex items-center gap-2 p-1.5 rounded-xl cursor-pointer transition ${selectedEmp === e.id ? "bg-red-600/20 border border-red-500/60" : "hover:bg-slate-800/70 border border-transparent"}`}>
+                      <div className="relative shrink-0">
+                        <div className="w-9 h-9 rounded-lg overflow-hidden border border-slate-700 bg-slate-900">
+                          <FullBodyCharacter empId={e.id} talking={activeTalker === e.id && voiceState === "speaking"} size="small" />
+                        </div>
+                        <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#080d1d]"></span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-white truncate">{e.name}</div>
+                        <div className="text-[10px] text-slate-400 truncate">{e.designation}</div>
+                      </div>
+                      <button onClick={(ev) => togglePin(e.id, ev)} className={`text-xs px-1 ${pinned ? "text-amber-400" : "text-slate-600 hover:text-slate-300"}`}>{pinned ? "★" : "☆"}</button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Main Chat Column */}
+          <div className="flex-1 flex flex-col overflow-hidden relative min-w-0">
+            {toast && <div className="absolute top-14 right-5 z-20 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-lg">{toast}</div>}
+
+            {/* Clean 2-Row Header */}
+            <div className="px-4 py-2 bg-[#0d1428] border-b border-slate-800 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {!sidebarOpen && <button onClick={() => setSidebarOpen(true)} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-red-600 text-xs font-bold shrink-0">Team</button>}
+                  <div className={`w-10 h-10 rounded-xl overflow-hidden border-2 shrink-0 ${isTalking ? "border-emerald-400" : "border-slate-700"}`}>
+                    <FullBodyCharacter empId={selectedEmp} talking={isTalking} size="small" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-white flex items-center gap-2">
+                      <span className="truncate">{emp.name}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-600/20 text-emerald-400 font-semibold shrink-0">Online</span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate">{emp.designation} - {emp.department}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] shrink-0">
+                  <button onClick={startCabinCall} className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow shadow-emerald-600/30">Live Voice Call</button>
+                  <button onClick={() => setAutoVoice(v => !v)} className={`px-2.5 py-1.5 rounded-lg font-semibold ${autoVoice ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}>{autoVoice ? "Voice: ON" : "Voice: OFF"}</button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                <button onClick={() => setShowFoldersBar(v => !v)} className={`px-2.5 py-1 rounded-lg font-bold ${showFoldersBar ? "bg-indigo-600 text-white" : "bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600 hover:text-white"}`}>Folders</button>
+                <button onClick={() => sendMsg("Latest pic dikhao")} className="px-2.5 py-1 rounded-lg font-bold bg-pink-600/20 text-pink-300 hover:bg-pink-600 hover:text-white">Pics</button>
+                <select value={toneMode} onChange={e => setToneMode(e.target.value)} className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 outline-none">
+                  <option value="normal">Normal</option>
+                  <option value="short">Short</option>
+                  <option value="critic">Honest Critic</option>
+                  <option value="plan">Action Plan</option>
+                </select>
+                <button onClick={() => setShowInfo(v => !v)} className={`px-2 py-1 rounded-lg font-semibold ${showInfo ? "bg-purple-600" : "bg-slate-800 hover:bg-slate-700"}`}>Info</button>
+                <button onClick={() => setShowTaskBox(v => !v)} className={`px-2 py-1 rounded-lg font-semibold ${showTaskBox ? "bg-amber-500 text-black" : "bg-slate-800 hover:bg-slate-700"}`}>Task</button>
+                <button onClick={() => setShowSearch(v => !v)} className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700">Find</button>
+                <button onClick={exportChat} className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-indigo-600">Export</button>
+                <button onClick={clearChat} className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-600">Clear</button>
+              </div>
+            </div>
+
+            {showFoldersBar && (
+              <div className="px-4 py-2 bg-[#0a1024] border-b border-indigo-500/30 flex items-center gap-1.5 flex-wrap text-[11px]">
+                <span className="text-indigo-300 font-bold mr-1">Instant Open:</span>
+                {["Downloads", "Desktop", "Documents", "Videos", "Pictures", "Workspace"].map(f => (
+                  <button key={f} onClick={() => { setShowFoldersBar(false); sendMsg(`${f} folder dikhao`); }} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-100 font-semibold">{f}</button>
+                ))}
+              </div>
+            )}
+
+            {showInfo && (
+              <div className="px-4 py-2.5 bg-[#0a1022] border-b border-purple-500/30 grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
+                <div><span className="text-slate-400">Edu:</span> <b className="text-white">{emp.education || "MBA/B.Tech"}</b></div>
+                <div><span className="text-slate-400">Hired:</span> <b className="text-white">{emp.hired_at || "Dec 2026"}</b></div>
+                <div><span className="text-slate-400">Shift:</span> <b className="text-white">{emp.shift_timing || "24x7"}</b></div>
+                <div><span className="text-slate-400">Share:</span> <b className="text-emerald-400">{emp.salary_inr || "API"}</b></div>
+                <div className="col-span-2 text-slate-300"><b className="text-emerald-400">Does:</b> {emp.does_work || emp.designation}</div>
+                <div className="col-span-2 text-slate-300"><b className="text-rose-400">Limit:</b> {emp.does_not_work || "Role tasks only"}</div>
+              </div>
+            )}
+
+            {showTaskBox && (
+              <div className="px-4 py-2.5 bg-[#111528] border-b border-amber-500/40 flex gap-2 items-center">
+                <input value={taskInput} onChange={e => setTaskInput(e.target.value)} onKeyDown={e => e.key === "Enter" && assignRealTask()} placeholder={`Assign real file task to ${emp.name.split(" ")[0]}...`} className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs outline-none focus:border-amber-500" />
+                <button disabled={taskBusy} onClick={assignRealTask} className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold">{taskBusy ? "Working..." : "Run Task"}</button>
+              </div>
+            )}
+
+            {showSearch && (
+              <div className="px-4 py-2 bg-[#0a0f1f] border-b border-slate-800 flex items-center gap-2">
+                <input value={msgSearch} onChange={e => setMsgSearch(e.target.value)} placeholder="Is chat mein search karein..." className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs outline-none" />
+                {msgSearch && <button onClick={() => setMsgSearch("")} className="text-xs text-slate-400 hover:text-white">Reset</button>}
+              </div>
+            )}
+
+            {/* Messages Area */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+              {shownMsgs.length === 0 && (
+                <div className="max-w-md mx-auto mt-8 p-5 rounded-3xl bg-[#0b1224] border border-slate-800 text-center space-y-3">
+                  <div className="w-20 h-24 mx-auto rounded-2xl overflow-hidden border border-slate-700"><FullBodyCharacter empId={selectedEmp} talking={false} /></div>
+                  <div>
+                    <div className="font-bold text-sm text-white">{emp.name} — Private Cabin</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">{emp.does_work || emp.designation}</div>
+                  </div>
+                  <button onClick={startCabinCall} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Start Real Human Voice Call</button>
+                </div>
+              )}
+
+              {shownMsgs.map((m, idx) => {
+                const isOwner = m.sender === "owner";
+                return (
+                  <div key={idx} className={`flex gap-2.5 ${isOwner ? "justify-end" : "justify-start"}`}>
+                    {!isOwner && (
+                      <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-700 shrink-0 mt-1 bg-slate-900">
+                        <FullBodyCharacter empId={selectedEmp} talking={false} size="small" />
+                      </div>
+                    )}
+                    <div className={`${(m.folder_view || m.youtube_view || m.image_view) ? "w-full max-w-2xl" : "max-w-[82%]"} rounded-2xl px-4 py-2.5 text-sm space-y-1.5 ${isOwner ? "bg-gradient-to-br from-red-600 to-rose-700 text-white" : "bg-[#0e1529] border border-slate-800 text-slate-100"}`}>
+                      <div className="whitespace-pre-wrap leading-relaxed select-text text-[13px]">{m.message}</div>
+                      {m.folder_view && <FolderBrowserCard initialData={m.folder_view} onPreviewImage={setLightboxImg} />}
+                      {m.image_view && <PhotoGalleryCard initialData={m.image_view} onPreviewImage={setLightboxImg} />}
+                      {m.youtube_view && <YouTubeTrendingCard items={m.youtube_view} />}
+                      <div className={`flex items-center justify-between gap-3 text-[10px] pt-1 border-t ${isOwner ? "border-white/15 text-rose-100" : "border-slate-800 text-slate-400"}`}>
+                        <div className="flex items-center gap-2">
+                          <span>{isOwner ? "You" : emp.name.split(" ")[0]}</span>
+                          {m.created_at && <span>{fmtClock(m.created_at)}</span>}
+                          {!isOwner && m.provider && (
+                            <span className={`px-1.5 py-0.5 rounded font-semibold uppercase ${m.provider === "pc-live" || m.provider === "yt-live" || m.provider === "pc-photo" ? "bg-emerald-600/20 text-emerald-400" : m.provider === "offline" ? "bg-red-600/20 text-red-400" : "bg-indigo-600/20 text-indigo-300"}`}>
+                              {m.provider}
+                            </span>
+                          )}
+                          {!isOwner && m.latency_ms !== null && m.latency_ms !== undefined && <span className="text-amber-300">{(m.latency_ms / 1000).toFixed(2)}s</span>}
+                          {!isOwner && Number(m.cost_inr) > 0 && <span className="text-emerald-400">₹{Number(m.cost_inr).toFixed(4)}</span>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {!isOwner && <button onClick={() => speakAsync(m.message, emp.voice, selectedEmp)} className="hover:text-emerald-400 font-semibold">Play</button>}
+                          <button onClick={() => copyMsg(m.message, idx)} className="hover:text-white font-semibold">{copiedIdx === idx ? "Copied" : "Copy"}</button>
+                          <button onClick={() => setDelegateIdx(delegateIdx === idx ? null : idx)} className="hover:text-indigo-300 font-semibold">Delegate</button>
+                          {!isOwner && <button onClick={() => saveReplyFile(m.message, idx)} className="hover:text-amber-400 font-semibold">Save</button>}
+                        </div>
+                      </div>
+                      {delegateIdx === idx && (
+                        <div className="pt-1.5 flex items-center gap-2">
+                          <span className="text-[10px] text-slate-300">Send to:</span>
+                          <select defaultValue="" onChange={e => { if (e.target.value) delegateMessage(e.target.value, m.message); }} className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[11px] text-white outline-none">
+                            <option value="">Select employee...</option>
+                            {employees.filter(x => x.id !== selectedEmp).map(x => <option key={x.id} value={x.id}>{x.name} ({x.designation})</option>)}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {busy && (
+                <div className="flex gap-2.5 justify-start items-center">
+                  <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-700 shrink-0 bg-slate-900">
+                    <FullBodyCharacter empId={selectedEmp} talking={true} size="small" />
+                  </div>
+                  <div className="px-3.5 py-2.5 rounded-2xl bg-[#0e1529] border border-slate-800 text-xs text-slate-300 flex items-center gap-2.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce"></span>
+                    <span>{emp.name.split(" ")[0]} reply likh raha hai...</span>
+                    <button onClick={cancelRequest} className="ml-2 px-2 py-0.5 rounded bg-red-600/30 hover:bg-red-600 text-red-200 text-[10px] font-bold">Cancel</button>
+                  </div>
+                </div>
+              )}
+              <div ref={endRef} />
+            </div>
+
+            {/* Quick Prompts + Retry */}
+            <div className="px-4 pt-2 pb-1 bg-[#080d1d] border-t border-slate-800 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+              {quickChips.map(q => (
+                <button key={q} onClick={() => sendMsg(q)} className="px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-red-600 text-[10px] text-slate-200 shrink-0 transition">{q}</button>
+              ))}
+              {messages.some(m => m.sender === "owner") && !busy && (
+                <button onClick={regenerateLast} className="ml-auto px-2.5 py-1 rounded-full bg-indigo-600/30 hover:bg-indigo-600 text-[10px] text-indigo-200 font-bold shrink-0">Retry Last</button>
+              )}
+            </div>
+
+            {(attachedFile || showFilePicker || liveHeard || micError) && (
+              <div className="px-4 py-1.5 bg-[#080d1d] flex flex-wrap items-center gap-2 text-[11px]">
+                {attachedFile && (
+                  <span className="px-2.5 py-1 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 flex items-center gap-2">
+                    File: <b>{attachedFile.name}</b>
+                    <button onClick={() => setAttachedFile(null)} className="text-red-400 font-bold">x</button>
+                  </span>
+                )}
+                {showFilePicker && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-slate-400">Pick file:</span>
+                    {wsFiles.slice(0, 8).map(f => <button key={f.name} onClick={() => attachWorkspaceFile(f.name)} className="px-2 py-0.5 rounded bg-slate-800 hover:bg-indigo-600 text-slate-200">{f.name}</button>)}
+                  </div>
+                )}
+                {liveHeard && <span className="text-amber-400 font-semibold">Sun raha hoon: "{liveHeard}"</span>}
+                {micError && <span className="text-red-400 font-semibold">{micError}</span>}
+              </div>
+            )}
+
+            {/* Composer */}
+            <div className="px-4 py-2.5 bg-[#080d1d] flex items-center gap-2">
+              {voiceState === "listening" ? (
+                <button onClick={finishAndSendSpeech} className="px-3.5 py-2.5 rounded-xl bg-amber-500 text-black text-xs font-bold animate-pulse shrink-0">Done</button>
+              ) : (
+                <button onClick={() => startListening(t => sendMsg(t, true))} className={`px-3.5 py-2.5 rounded-xl text-xs font-bold shrink-0 ${ceoMicMuted ? "bg-red-900 text-red-300" : "bg-emerald-600 hover:bg-emerald-500 text-white"}`}>{ceoMicMuted ? "Muted" : "Bolein"}</button>
+              )}
+              <button onClick={() => { loadWsFiles(); setShowFilePicker(v => !v); }} className={`px-3 py-2.5 rounded-xl text-xs font-bold shrink-0 ${showFilePicker || attachedFile ? "bg-indigo-600 text-white" : "bg-slate-800 hover:bg-slate-700 text-slate-300"}`}>+ File</button>
+              <textarea
+                ref={inputRef}
+                rows="1"
+                value={input}
+                onChange={e => { setInput(e.target.value); e.target.style.height = "42px"; e.target.style.height = Math.min(110, e.target.scrollHeight) + "px"; }}
+                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); } }}
+                placeholder={`Message ${emp.name.split(" ")[0]}...`}
+                style={{ height: "42px" }}
+                className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-red-500 text-sm outline-none resize-none leading-snug overflow-y-auto"
+              />
+              <button disabled={busy || !input.trim()} onClick={() => sendMsg()} className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold disabled:opacity-40 shrink-0">Send</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function ApiBudgetView({ overview, refresh }) {
+      const [status, setStatus] = useState(null);
+      const [logsData, setLogsData] = useState({ logs: [], by_provider: [], by_employee: [] });
+      const [keyInputs, setKeyInputs] = useState({ gemini: "", openai: "", elevenlabs: "" });
+      const [showKey, setShowKey] = useState({ gemini: false, openai: false, elevenlabs: false });
+      const [testRes, setTestRes] = useState({});
+      const [testing, setTesting] = useState({});
+      const [budgetVal, setBudgetVal] = useState("");
+      const [ollamaVal, setOllamaVal] = useState("");
+      const [notice, setNotice] = useState("");
+
+      const flash = (m) => { setNotice(m); setTimeout(() => setNotice(""), 2800); };
+
+      const loadAll = async () => {
+        try {
+          const [st, lg] = await Promise.all([
+            fetch(`${API}/api/settings/status`).then(r => r.json()),
+            fetch(`${API}/api/budget/logs`).then(r => r.json())
+          ]);
+          setStatus(st);
+          setLogsData(lg || { logs: [], by_provider: [], by_employee: [] });
+          if (budgetVal === "" && st?.budget?.limit_inr) setBudgetVal(String(st.budget.limit_inr));
+          if (ollamaVal === "" && st?.ollama_model) setOllamaVal(st.ollama_model);
+        } catch {}
+      };
+
+      useEffect(() => { loadAll(); }, []);
+
+      const saveKey = async (prov) => {
+        const val = (keyInputs[prov] || "").trim();
+        if (!val) return;
+        const r = await fetch(`${API}/api/settings/key-save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider: prov, api_key: val })
+        });
+        if (r.ok) {
+          setKeyInputs(p => ({ ...p, [prov]: "" }));
+          flash(`${prov.toUpperCase()} key Windows Credential Manager mein save ho gayi`);
+          loadAll();
+          refresh();
+        } else {
+          flash(`${prov.toUpperCase()} key save karne mein error`);
+        }
+      };
+
+      const deleteKey = async (prov) => {
+        if (!window.confirm(`${prov.toUpperCase()} ki saved key remove karein?`)) return;
+        await fetch(`${API}/api/settings/key/${prov}`, { method: "DELETE" });
+        setTestRes(p => ({ ...p, [prov]: null }));
+        flash(`${prov.toUpperCase()} key remove ho gayi`);
+        loadAll();
+        refresh();
+      };
+
+      const testProvider = async (prov) => {
+        setTesting(p => ({ ...p, [prov]: true }));
+        try {
+          const r = await fetch(`${API}/api/settings/test`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ provider: prov })
+          }).then(x => x.json());
+          setTestRes(p => ({ ...p, [prov]: r }));
+        } catch (err) {
+          setTestRes(p => ({ ...p, [prov]: { ok: false, detail: err.message } }));
+        }
+        setTesting(p => ({ ...p, [prov]: false }));
+      };
+
+      const setMode = async (mode) => {
+        await fetch(`${API}/api/settings/mode?mode=${encodeURIComponent(mode)}`, { method: "POST" });
+        flash(`Routing Mode: ${mode}`);
+        loadAll();
+        refresh();
+      };
+
+      const saveBudget = async (amount) => {
+        const num = parseFloat(amount !== undefined ? amount : budgetVal);
+        if (isNaN(num) || num < 10) return;
+        await fetch(`${API}/api/settings/budget`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ monthly_budget_inr: num })
+        });
+        setBudgetVal(String(num));
+        flash(`Monthly limit updated: ₹${num}`);
+        loadAll();
+        refresh();
+      };
+
+      const saveOllama = async () => {
+        if (!ollamaVal.trim()) return;
+        await fetch(`${API}/api/settings/ollama`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ollama_model: ollamaVal.trim() })
+        });
+        flash(`Ollama model saved: ${ollamaVal.trim()}`);
+        loadAll();
+      };
+
+      const exportCsv = () => {
+        const rows = [["Time", "Employee", "Provider", "Model", "Tokens", "Cost INR"]];
+        (logsData.logs || []).forEach(l => {
+          rows.push([l.created_at || "", l.employee_id || "", l.provider || "", l.model || "", l.tokens || 0, l.cost_inr || 0]);
+        });
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = `GautamAI_Usage_${Date.now()}.csv`;
+        a.click();
+      };
+
+      const budget = status?.budget || overview?.budget || { spent_inr: 0, limit_inr: 1000, percent: 0, alert: null };
+      const hw = status?.hardware || overview?.hardware || {};
+      const keys = status?.keys || {};
+      const spentPct = Math.min(100, Number(budget.percent || 0));
+      const remaining = Math.max(0, Number(budget.limit_inr || 1000) - Number(budget.spent_inr || 0));
+      const barColor = spentPct >= 90 ? "bg-red-500" : spentPct >= 50 ? "bg-amber-400" : "bg-emerald-500";
+      const keysSetCount = ["gemini", "openai", "elevenlabs"].filter(k => keys[k]?.set).length;
+
+      const providersMeta = [
+        { id: "gemini", title: "Google Gemini API", desc: "Main AI brain (3.5 Flash-Lite / auto fallback)" },
+        { id: "openai", title: "OpenAI / Cloud API", desc: "Direct HTTP backup (DLL-free gpt-4o-mini)" },
+        { id: "elevenlabs", title: "ElevenLabs Voice API", desc: "Ultra-fast Flash v2.5 realistic Hindi voice" }
+      ];
+
+      const modeMeta = [
+        { id: "Local Only", desc: "Sirf local Ollama (₹0 spend)" },
+        { id: "Balanced", desc: "Gemini -> Ollama -> OpenAI" },
+        { id: "High Quality", desc: "Cloud priority with local fallback" },
+        { id: "Cloud Only", desc: "Gemini -> OpenAI direct cloud" }
+      ];
+
+      const maxProvSpend = Math.max(0.01, ...(logsData.by_provider || []).map(x => Number(x.spend || 0)));
+
+      return (
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#050814]">
+          {/* Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-bold text-white">API Keys, Budget & System Control</h1>
+              <p className="text-xs text-slate-400 mt-0.5">Windows Credential Manager vault, live connection tests, monthly spend cap aur usage logs</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {notice && <span className="px-3 py-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">{notice}</span>}
+              <button onClick={() => { loadAll(); refresh(); }} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Refresh</button>
+              <button onClick={exportCsv} className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Export CSV</button>
+            </div>
+          </div>
+
+          {/* 4 KPI Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-2">
+              <div className="flex justify-between text-[11px] text-slate-400">
+                <span>Monthly Spend ({budget.month || "Current"})</span>
+                <span className="font-bold text-white">{spentPct}%</span>
+              </div>
+              <div className="text-2xl font-black text-emerald-400">₹{Number(budget.spent_inr || 0).toFixed(4)}</div>
+              <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+                <div className={`h-full transition-all ${barColor}`} style={{ width: `${Math.max(2, spentPct)}%` }}></div>
+              </div>
+              <div className="text-[11px] text-slate-400">Limit: ₹{budget.limit_inr || 1000} {budget.alert ? `(${budget.alert})` : ""}</div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-1">
+              <div className="text-[11px] text-slate-400">Remaining Budget</div>
+              <div className="text-2xl font-black text-white">₹{remaining.toFixed(2)}</div>
+              <div className="text-[11px] text-slate-400 pt-1">Active Mode: <b className="text-red-400">{status?.routing_mode || "Balanced"}</b></div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-1.5">
+              <div className="text-[11px] text-slate-400">Configured API Keys</div>
+              <div className="text-2xl font-black text-indigo-400">{keysSetCount} / 3</div>
+              <div className="flex gap-1.5 pt-1 text-[10px]">
+                <span className={`px-1.5 py-0.5 rounded ${keys.gemini?.set ? "bg-emerald-600/20 text-emerald-400" : "bg-slate-800 text-slate-500"}`}>Gemini</span>
+                <span className={`px-1.5 py-0.5 rounded ${keys.openai?.set ? "bg-emerald-600/20 text-emerald-400" : "bg-slate-800 text-slate-500"}`}>OpenAI</span>
+                <span className={`px-1.5 py-0.5 rounded ${keys.elevenlabs?.set ? "bg-emerald-600/20 text-emerald-400" : "bg-slate-800 text-slate-500"}`}>Voice</span>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-1.5">
+              <div className="text-[11px] text-slate-400">Laptop Health & Activity</div>
+              <div className="text-xs text-slate-200 flex justify-between"><span>CPU</span><b>{hw.cpu_percent ?? "--"}% ({hw.cpu_cores ?? "--"} cores)</b></div>
+              <div className="text-xs text-slate-200 flex justify-between"><span>RAM</span><b>{hw.ram_used_percent ?? "--"}% of {hw.ram_total_gb ?? "--"} GB</b></div>
+              <div className="text-[11px] text-slate-400 pt-1">Chats: <b className="text-white">{status?.stats?.messages ?? 0}</b> | Tasks: <b className="text-white">{status?.stats?.tasks ?? 0}</b></div>
+            </div>
+          </div>
+
+          {/* Routing Mode Selector */}
+          <div className="p-5 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-3">
+            <div className="font-bold text-sm text-white">AI Routing Mode</div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {modeMeta.map(m => {
+                const active = (status?.routing_mode || "Balanced") === m.id;
+                return (
+                  <button key={m.id} onClick={() => setMode(m.id)}
+                    className={`p-3 rounded-xl border text-left transition ${active ? "bg-red-600/20 border-red-500 text-white" : "bg-[#060a17] border-slate-800 text-slate-300 hover:border-slate-600"}`}>
+                    <div className="font-bold text-xs">{m.id}</div>
+                    <div className="text-[11px] text-slate-400 mt-1">{m.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* API Key Vault Cards */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {providersMeta.map(pm => {
+              const info = keys[pm.id] || { set: false, masked: null };
+              const tr = testRes[pm.id];
+              return (
+                <div key={pm.id} className="p-5 rounded-2xl bg-[#0c1326] border border-slate-800 flex flex-col gap-3">
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <div className="font-bold text-sm text-white">{pm.title}</div>
+                      <div className="text-[11px] text-slate-400">{pm.desc}</div>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${info.set ? "bg-emerald-600/20 text-emerald-400" : "bg-amber-500/20 text-amber-400"}`}>
+                      {info.set ? "Active" : "Not Set"}
+                    </span>
+                  </div>
+
+                  {info.set && (
+                    <div className="px-3 py-1.5 rounded-lg bg-[#060a17] border border-slate-800 text-[11px] font-mono text-slate-300 flex justify-between items-center">
+                      <span>Key: {info.masked}</span>
+                      <button onClick={() => deleteKey(pm.id)} className="text-rose-400 hover:text-rose-300 font-sans font-semibold">Remove</button>
+                    </div>
+                  )}
+
+                  <div className="flex gap-1.5">
+                    <input
+                      type={showKey[pm.id] ? "text" : "password"}
+                      value={keyInputs[pm.id]}
+                      onChange={e => setKeyInputs(p => ({ ...p, [pm.id]: e.target.value }))}
+                      placeholder={info.set ? "Replace key..." : "Paste API key..."}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none focus:border-indigo-500"
+                    />
+                    <button onClick={() => setShowKey(p => ({ ...p, [pm.id]: !p[pm.id] }))} className="px-2.5 py-2 rounded-xl bg-slate-800 text-[11px] font-bold">
+                      {showKey[pm.id] ? "Hide" : "Show"}
+                    </button>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button onClick={() => saveKey(pm.id)} className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">Save Key</button>
+                    <button disabled={!!testing[pm.id]} onClick={() => testProvider(pm.id)} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold disabled:opacity-50">
+                      {testing[pm.id] ? "Testing..." : "Test"}
+                    </button>
+                  </div>
+
+                  {tr && (
+                    <div className={`p-2.5 rounded-xl text-[11px] border ${tr.ok ? "bg-emerald-600/10 border-emerald-500/40 text-emerald-300" : "bg-red-600/10 border-red-500/40 text-red-300"}`}>
+                      {tr.ok ? "OK: " : "Fail: "}{tr.detail}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Budget Editor & Local Ollama Settings */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="p-5 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-3">
+              <div className="font-bold text-sm text-white">Monthly Budget Limit (INR)</div>
+              <div className="flex gap-2 flex-wrap">
+                {[500, 1000, 2000, 5000].map(amt => (
+                  <button key={amt} onClick={() => saveBudget(amt)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${Number(budget.limit_inr) === amt ? "bg-red-600" : "bg-slate-800 hover:bg-slate-700"}`}>
+                    ₹{amt}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input type="number" min="10" value={budgetVal} onChange={e => setBudgetVal(e.target.value)} className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none" placeholder="Custom limit (₹)" />
+                <button onClick={() => saveBudget()} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">Update Limit</button>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-sm text-white">Local Ollama Model (₹0 Offline AI)</span>
+                <button disabled={!!testing.ollama} onClick={() => testProvider("ollama")} className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold">
+                  {testing.ollama ? "Checking..." : "Check Ollama"}
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input value={ollamaVal} onChange={e => setOllamaVal(e.target.value)} className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none" placeholder="e.g. llama3.2" />
+                <button onClick={saveOllama} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-xs font-bold">Save Model</button>
+              </div>
+              {testRes.ollama && (
+                <div className={`p-2 rounded-lg text-[11px] border ${testRes.ollama.ok ? "bg-emerald-600/10 border-emerald-500/40 text-emerald-300" : "bg-amber-500/10 border-amber-500/40 text-amber-300"}`}>
+                  {testRes.ollama.detail}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Spend Breakdown */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="p-5 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-3">
+              <div className="font-bold text-sm text-white">Spend by Provider</div>
+              {(logsData.by_provider || []).length === 0 ? (
+                <div className="text-xs text-slate-500">Abhi koi API usage record nahi hai.</div>
+              ) : (
+                logsData.by_provider.map(pr => (
+                  <div key={pr.provider} className="space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span className="uppercase font-bold text-slate-200">{pr.provider} <span className="text-slate-400 font-normal">({pr.calls} calls)</span></span>
+                      <span className="text-emerald-400 font-bold">₹{Number(pr.spend).toFixed(4)}</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+                      <div className="h-full bg-indigo-500" style={{ width: `${Math.max(4, (Number(pr.spend) / maxProvSpend) * 100)}%` }}></div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="p-5 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-3">
+              <div className="font-bold text-sm text-white">Top Employees by API Usage</div>
+              {(logsData.by_employee || []).length === 0 ? (
+                <div className="text-xs text-slate-500">Abhi koi employee usage log nahi hai.</div>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {logsData.by_employee.map(em => (
+                    <div key={em.employee_id} className="flex justify-between items-center px-3 py-2 rounded-xl bg-[#060a17] border border-slate-800">
+                      <span className="font-bold text-slate-200">{em.employee_id} <span className="text-slate-400 font-normal">({em.calls} calls)</span></span>
+                      <span className="text-emerald-400 font-bold">₹{Number(em.spend).toFixed(4)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Recent API Usage Logs Table */}
+          <div className="p-5 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-3">
+            <div className="font-bold text-sm text-white">Recent API Usage Logs (Latest 60)</div>
+            <div className="overflow-x-auto max-h-72 overflow-y-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="text-[11px] text-slate-400 border-b border-slate-800 sticky top-0 bg-[#0c1326]">
+                  <tr>
+                    <th className="py-2 pr-3">Time</th>
+                    <th className="py-2 pr-3">Employee</th>
+                    <th className="py-2 pr-3">Provider</th>
+                    <th className="py-2 pr-3">Model</th>
+                    <th className="py-2 pr-3">Tokens</th>
+                    <th className="py-2">Cost (₹)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {(logsData.logs || []).length === 0 ? (
+                    <tr><td colSpan="6" className="py-4 text-center text-slate-500">Koi log available nahi hai.</td></tr>
+                  ) : (
+                    logsData.logs.map((l, i) => (
+                      <tr key={i} className="hover:bg-slate-800/40">
+                        <td className="py-2 pr-3 text-slate-400 font-mono text-[11px]">{(l.created_at || "").replace("T", " ").slice(0, 16)}</td>
+                        <td className="py-2 pr-3 font-bold text-white">{l.employee_id}</td>
+                        <td className="py-2 pr-3 uppercase text-indigo-300">{l.provider}</td>
+                        <td className="py-2 pr-3 text-slate-300">{l.model}</td>
+                        <td className="py-2 pr-3 text-slate-300">{l.tokens}</td>
+                        <td className="py-2 text-emerald-400 font-bold">₹{Number(l.cost_inr || 0).toFixed(4)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    // === CABIN_API_END ===
+
+        // === WORKSPACE_HR_PRO_START ===
+    function WorkspaceFilesProView({ employees, onChatWithEmployee, reloadSignal }) {
+      const [items, setItems] = useState([]);
+      const [folderPath, setFolderPath] = useState("");
+      const [search, setSearch] = useState("");
+      const [cat, setCat] = useState("all");
+      const [selected, setSelected] = useState(null);
+      const [content, setContent] = useState("");
+      const [editMode, setEditMode] = useState(false);
+      const [saving, setSaving] = useState(false);
+      const [refreshing, setRefreshing] = useState(false);
+      const [showNew, setShowNew] = useState(false);
+      const [newFile, setNewFile] = useState({ filename: "", content: "" });
+      const [toast, setToast] = useState("");
+
+      const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 2200); };
+
+      const loadList = async (manual = false) => {
+        if (manual) setRefreshing(true);
+        try {
+          const r = await fetch(`${API}/api/workspace/files/pro`).then(x => x.json());
+          setItems(r.items || []);
+          setFolderPath(r.folder || "");
+          if (manual) flash("Workspace files refreshed!");
+        } catch {
+          try {
+            const fl = await fetch(`${API}/api/workspace/files`).then(x => x.json());
+            setItems((fl || []).map(f => ({ name: f.name, ext: "", size_kb: 0, modified: "", is_image: false })));
+          } catch {}
+        } finally {
+          if (manual) setTimeout(() => setRefreshing(false), 300);
+        }
+      };
+
+      useEffect(() => { loadList(false); }, []);
+      useEffect(() => { if (reloadSignal > 0) loadList(false); }, [reloadSignal]);
+
+      const openFile = async (item) => {
+        setSelected(item);
+        setEditMode(false);
+        if (item.is_image) {
+          setContent("");
+          return;
+        }
+        try {
+          const txt = await fetch(`${API}/api/workspace/read/${encodeURIComponent(item.name)}`).then(r => r.text());
+          setContent(txt);
+        } catch {
+          setContent("File load nahi ho payi.");
+        }
+      };
+
+      const saveCurrent = async () => {
+        if (!selected || selected.is_image) return;
+        setSaving(true);
+        try {
+          const r = await fetch(`${API}/api/workspace/save`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: selected.name, content })
+          });
+          if (r.ok) {
+            setEditMode(false);
+            flash(`Saved: ${selected.name}`);
+            loadList(false);
+          }
+        } catch { flash("Save fail hua"); }
+        setSaving(false);
+      };
+
+      const createNewFile = async () => {
+        if (!newFile.filename.trim()) return;
+        setSaving(true);
+        try {
+          const r = await fetch(`${API}/api/workspace/save`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(newFile)
+          });
+          if (r.ok) {
+            const createdName = newFile.filename.trim();
+            setNewFile({ filename: "", content: "" });
+            setShowNew(false);
+            await loadList(false);
+            flash(`Created: ${createdName}`);
+          }
+        } catch { flash("Create fail hua"); }
+        setSaving(false);
+      };
+
+      const deleteFile = async (name) => {
+        if (!window.confirm(`"${name}" ko permanently delete karein?`)) return;
+        await fetch(`${API}/api/workspace/delete/${encodeURIComponent(name)}`, { method: "DELETE" });
+        if (selected?.name === name) { setSelected(null); setContent(""); }
+        flash(`Deleted: ${name}`);
+        loadList(false);
+      };
+
+      const openOnPc = async (name) => {
+        await fetch(`${API}/api/workspace/open/${encodeURIComponent(name)}`, { method: "POST" });
+        flash(name === "__folder__" ? "Workspace folder opened!" : `Opened: ${name}`);
+      };
+
+      const downloadFile = () => {
+        if (!selected) return;
+        const a = document.createElement("a");
+        a.href = selected.is_image ? `${API}${selected.media_url}` : URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+        a.download = selected.name;
+        a.click();
+      };
+
+      const matchCat = (it) => {
+        if (cat === "all") return true;
+        const e = (it.ext || "").toLowerCase();
+        if (cat === "code") return [".py", ".js", ".jsx", ".html", ".css", ".ps1", ".json", ".sql"].includes(e);
+        if (cat === "docs") return [".txt", ".md", ".csv", ".log"].includes(e);
+        if (cat === "media") return it.is_image || [".mp4", ".mp3", ".wav"].includes(e);
+        return true;
+      };
+
+      const shown = items.filter(it => matchCat(it) && it.name.toLowerCase().includes(search.toLowerCase()));
+
+      return (
+        <div className="flex-1 flex flex-col overflow-hidden bg-[#050814] p-4 gap-3 relative">
+          {toast && <div className="absolute top-5 right-6 z-30 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-lg">{toast}</div>}
+
+          {/* Top Workspace Controller Bar */}
+          <div className="px-4 py-2.5 rounded-2xl bg-[#0b1224] border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+            <div className="min-w-0">
+              <div className="font-bold text-sm text-white">Workspace Files Studio ({items.length})</div>
+              <div className="text-[10px] text-slate-400 truncate max-w-md">{folderPath || "workspace/"}</div>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button onClick={() => loadList(true)} className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
+                {refreshing ? "Refreshing..." : "↻ Refresh"}
+              </button>
+              <button onClick={() => setShowNew(v => !v)} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                + New File
+              </button>
+              <button onClick={() => openOnPc("__folder__")} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">
+                Open PC Folder
+              </button>
+            </div>
+          </div>
+
+          {/* Create New File Drawer */}
+          {showNew && (
+            <div className="p-3.5 rounded-2xl bg-[#0d152b] border border-emerald-500/40 space-y-2 shrink-0 text-xs">
+              <div className="flex gap-2">
+                <input value={newFile.filename} onChange={e => setNewFile({ ...newFile, filename: e.target.value })} placeholder="File name (e.g. script.txt, notes.md, app.py)..." className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none focus:border-emerald-500" />
+                <button disabled={saving} onClick={createNewFile} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">Create</button>
+                <button onClick={() => setShowNew(false)} className="px-3 py-2 rounded-xl bg-slate-800 font-bold">Cancel</button>
+              </div>
+              <textarea rows="3" value={newFile.content} onChange={e => setNewFile({ ...newFile, content: e.target.value })} placeholder="Initial content likhein (optional)..." className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono text-xs" />
+            </div>
+          )}
+
+          {/* Split File Explorer + Editor/Viewer */}
+          <div className="flex-1 flex gap-3 overflow-hidden min-h-0">
+            {/* Left File List */}
+            <div className="w-72 bg-[#0a0f1f] border border-slate-800 rounded-2xl p-3 flex flex-col gap-2 shrink-0">
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search workspace files..." className="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none focus:border-red-500" />
+              <div className="flex gap-1 flex-wrap">
+                {[["all","All"],["docs","Docs"],["code","Code"],["media","Media"]].map(([k, lbl]) => (
+                  <button key={k} onClick={() => setCat(k)} className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${cat === k ? "bg-red-600 text-white" : "bg-slate-800 text-slate-400 hover:text-white"}`}>{lbl}</button>
+                ))}
+              </div>
+              <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5">
+                {shown.length === 0 && <div className="text-xs text-slate-500 text-center py-6">Koi file nahi mili.</div>}
+                {shown.map(it => (
+                  <div
+                    key={it.name}
+                    onClick={() => openFile(it)}
+                    className={`p-2.5 rounded-xl cursor-pointer border transition ${selected?.name === it.name ? "bg-red-600/20 border-red-500/60" : "bg-slate-900/80 border-slate-800 hover:border-slate-600"}`}
+                  >
+                    <div className="text-xs font-bold text-white truncate" title={it.name}>{it.name}</div>
+                    <div className="flex justify-between text-[10px] text-slate-400 mt-1">
+                      <span>{it.size_kb} KB</span>
+                      <span>{it.modified}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Preview / Editor */}
+            <div className="flex-1 bg-[#0a0f1f] border border-slate-800 rounded-2xl flex flex-col overflow-hidden min-w-0">
+              {!selected ? (
+                <div className="m-auto text-center space-y-2 p-6">
+                  <div className="text-sm font-bold text-slate-300">Left se koi bhi file select karein</div>
+                  <div className="text-xs text-slate-500">Yahan aap file view, edit, save, download ya PC mein open kar sakte hain.</div>
+                </div>
+              ) : (
+                <>
+                  <div className="px-4 py-2.5 bg-[#0f172a] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-bold text-white truncate">{selected.name}</div>
+                      <div className="text-[10px] text-slate-400">{selected.size_kb} KB · {selected.modified}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                      {!selected.is_image && (
+                        editMode ? (
+                          <button disabled={saving} onClick={saveCurrent} className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">{saving ? "Saving..." : "Save"}</button>
+                        ) : (
+                          <button onClick={() => setEditMode(true)} className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold">Edit</button>
+                        )
+                      )}
+                      {!selected.is_image && (
+                        <button onClick={() => { navigator.clipboard?.writeText(content); flash("Copied!"); }} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">Copy</button>
+                      )}
+                      <button onClick={downloadFile} className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-bold">Download</button>
+                      <button onClick={() => openOnPc(selected.name)} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-600 font-bold">Open PC</button>
+                      <select
+                        defaultValue=""
+                        onChange={e => { if (e.target.value) { onChatWithEmployee(e.target.value); e.target.value = ""; } }}
+                        className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[10px] text-slate-200 outline-none"
+                      >
+                        <option value="">Open Cabin...</option>
+                        {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                      </select>
+                      <button onClick={() => deleteFile(selected.name)} className="px-2.5 py-1 rounded-lg bg-red-600/80 hover:bg-red-600 font-bold">Delete</button>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-auto p-4">
+                    {selected.is_image ? (
+                      <div className="h-full flex items-center justify-center bg-black/50 rounded-xl p-3">
+                        <img src={`${API}${selected.media_url}`} alt={selected.name} className="max-h-full max-w-full object-contain rounded-lg" />
+                      </div>
+                    ) : editMode ? (
+                      <textarea
+                        value={content}
+                        onChange={e => setContent(e.target.value)}
+                        className="w-full h-full min-h-[320px] p-3 rounded-xl bg-slate-950 border border-amber-500/40 text-xs font-mono text-slate-100 outline-none resize-none select-text"
+                      />
+                    ) : (
+                      <pre className="text-xs whitespace-pre-wrap font-mono text-slate-200 leading-relaxed select-text">{content}</pre>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function HrDirectoryProModal({ employees, onClose, onRefresh, onOpenChat }) {
+      const [search, setSearch] = useState("");
+      const [dept, setDept] = useState("All");
+      const [editId, setEditId] = useState(null);
+      const [form, setForm] = useState({});
+      const [saving, setSaving] = useState(false);
+      const [refreshing, setRefreshing] = useState(false);
+      const [notice, setNotice] = useState("");
+
+      const flash = (m) => { setNotice(m); setTimeout(() => setNotice(""), 2000); };
+
+      const doRefresh = async () => {
+        setRefreshing(true);
+        await onRefresh();
+        flash("HR Directory refreshed!");
+        setTimeout(() => setRefreshing(false), 300);
+      };
+
+      const startEdit = (emp) => {
+        setEditId(emp.id);
+        setForm({
+          id: emp.id,
+          education: emp.education || "",
+          shift_timing: emp.shift_timing || "",
+          salary_inr: emp.salary_inr || "",
+          does_work: emp.does_work || "",
+          does_not_work: emp.does_not_work || "",
+          performance: emp.performance || "4.8/5"
+        });
+      };
+
+      const saveEdit = async () => {
+        setSaving(true);
+        try {
+          const r = await fetch(`${API}/api/employees/update`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(form)
+          });
+          if (r.ok) {
+            setEditId(null);
+            await onRefresh();
+            flash("Employee profile updated!");
+          }
+        } catch { flash("Update fail hua"); }
+        setSaving(false);
+      };
+
+      const shown = employees
+        .filter(e => dept === "All" || e.department === dept)
+        .filter(e => `${e.name} ${e.designation} ${e.department} ${e.education || ""}`.toLowerCase().includes(search.toLowerCase()));
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-5xl bg-[#0b1224] border border-purple-500/50 rounded-3xl overflow-hidden flex flex-col max-h-[90vh] shadow-2xl">
+            <div className="p-4 bg-[#0f172a] border-b border-slate-800 space-y-2.5">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <div className="font-bold text-base text-white">Gautam AI Corp — Official HR Directory ({employees.length} Hired)</div>
+                  <div className="text-[11px] text-slate-400">Har employee ki profile edit karein, filter karein ya seedha Cabin Chat kholein</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {notice && <span className="text-xs text-emerald-400 font-bold">{notice}</span>}
+                  <button onClick={doRefresh} className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">{refreshing ? "..." : "↻ Refresh"}</button>
+                  <button onClick={onClose} className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold">Close</button>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-1.5 flex-wrap">
+                  {[["All","All (19)"],["Executive Management","Executive"],["Technology","Tech"],["Creative","Creative"],["Business","Business"]].map(([v, lbl]) => (
+                    <button key={v} onClick={() => setDept(v)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${dept === v ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}>{lbl}</button>
+                  ))}
+                </div>
+                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, role, degree..." className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none w-56" />
+              </div>
+            </div>
+
+            <div className="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4">
+              {shown.map(emp => {
+                const isEd = editId === emp.id;
+                return (
+                  <div key={emp.id} className="p-4 rounded-2xl bg-[#050814] border border-slate-800 hover:border-purple-500/50 flex gap-4">
+                    <div className="w-20 h-24 shrink-0 rounded-xl overflow-hidden border border-slate-700">
+                      <FullBodyCharacter empId={emp.id} talking={false} />
+                    </div>
+                    <div className="flex-1 text-xs space-y-1.5 min-w-0">
+                      <div className="flex justify-between items-start gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-white truncate">{emp.name}</div>
+                          <div className="text-purple-400 font-semibold truncate">{emp.designation} · {emp.department}</div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-600/20 text-emerald-400 text-[10px] font-bold shrink-0">{emp.performance || "4.8/5"}</span>
+                      </div>
+
+                      {isEd ? (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input value={form.education} onChange={e => setForm({...form, education: e.target.value})} placeholder="Education" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px]" />
+                            <input value={form.salary_inr} onChange={e => setForm({...form, salary_inr: e.target.value})} placeholder="Cost Share" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px]" />
+                            <input value={form.shift_timing} onChange={e => setForm({...form, shift_timing: e.target.value})} placeholder="Shift Timing" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px]" />
+                            <input value={form.performance} onChange={e => setForm({...form, performance: e.target.value})} placeholder="Rating" className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px]" />
+                          </div>
+                          <input value={form.does_work} onChange={e => setForm({...form, does_work: e.target.value})} placeholder="Kya kaam karta hai" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px]" />
+                          <input value={form.does_not_work} onChange={e => setForm({...form, does_not_work: e.target.value})} placeholder="Kya nahi karta" className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px]" />
+                          <div className="flex gap-1.5 pt-1">
+                            <button disabled={saving} onClick={saveEdit} className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">Save</button>
+                            <button onClick={() => setEditId(null)} className="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 text-[10px] font-bold">Cancel</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-300">
+                            <div><b>Edu:</b> {emp.education || "MBA/B.Tech"}</div>
+                            <div><b>Share:</b> <span className="text-emerald-400">{emp.salary_inr || "₹50/mo"}</span></div>
+                            <div><b>Hired:</b> {emp.hired_at || "Dec 2026"}</div>
+                            <div><b>Shift:</b> {emp.shift_timing || "24x7"}</div>
+                          </div>
+                          <div className="text-[11px] text-slate-300"><b className="text-emerald-400">Kaam:</b> {emp.does_work}</div>
+                          <div className="text-[11px] text-rose-400"><b>Limit:</b> {emp.does_not_work}</div>
+                          <div className="flex gap-2 pt-1.5">
+                            <button onClick={() => { onOpenChat(emp.id); onClose(); }} className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold">Open Cabin Chat</button>
+                            <button onClick={() => startEdit(emp)} className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-purple-600 text-slate-200 text-[10px] font-bold">Edit Profile</button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+    // === WORKSPACE_HR_PRO_END ===
+
+    // === BOARDROOM_PRO_START ===
+    function AudioControllerModal({
+      onClose, employees, meeting, getEmp,
+      masterVolume, setMasterVolume, mutedAll, setMutedAll,
+      ceoMicMuted, setCeoMicMuted, mutedEmps, toggleMuteEmp,
+      empVolumes, setEmpVolumes, stopVoice
+    }) {
+      const [testingMic, setTestingMic] = useState(false);
+      const [micLevel, setMicLevel] = useState(0);
+      const [micMsg, setMicMsg] = useState("");
+      const micRef = useRef(null);
+
+      useEffect(() => {
+        return () => {
+          if (micRef.current) {
+            micRef.current.stream.getTracks().forEach(t => t.stop());
+            try { micRef.current.ctx.close(); } catch {}
+            cancelAnimationFrame(micRef.current.raf);
+          }
+        };
+      }, []);
+
+      const toggleMicTest = async () => {
+        setMicMsg("");
+        if (testingMic) {
+          if (micRef.current) {
+            micRef.current.stream.getTracks().forEach(t => t.stop());
+            try { micRef.current.ctx.close(); } catch {}
+            cancelAnimationFrame(micRef.current.raf);
+            micRef.current = null;
+          }
+          setTestingMic(false);
+          setMicLevel(0);
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          setTestingMic(true);
+          const tick = () => {
+            analyser.getByteFrequencyData(data);
+            const avg = data.reduce((a, b) => a + b, 0) / data.length;
+            setMicLevel(Math.min(100, Math.round(avg * 1.9)));
+            const raf = requestAnimationFrame(tick);
+            if (micRef.current) micRef.current.raf = raf;
+          };
+          micRef.current = { stream, ctx, raf: requestAnimationFrame(tick) };
+        } catch {
+          setMicMsg("Mic permission blocked hai!");
+        }
+      };
+
+      const testSpeaker = () => {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(580, ctx.currentTime);
+          gain.gain.setValueAtTime(0.14 * masterVolume, ctx.currentTime);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          setTimeout(() => { osc.stop(); ctx.close(); }, 300);
+        } catch {}
+      };
+
+      const listIds = meeting?.participants?.length ? meeting.participants : ["ALEX", "NEON", "NOVA", "FINZO", "SOPHIA", "VISION"];
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-xl bg-[#0b1224] border border-indigo-500/40 rounded-3xl overflow-hidden flex flex-col max-h-[88vh] shadow-2xl">
+            <div className="p-4 bg-[#0f172a] border-b border-slate-800 flex justify-between items-center">
+              <div>
+                <div className="font-bold text-sm text-white">Audio, Mic & Volume Controller</div>
+                <div className="text-[11px] text-slate-400">Live mic level check, speaker test aur har employee ka alag audio control</div>
+              </div>
+              <button onClick={onClose} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-red-600 text-xs font-bold">Close</button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto text-xs">
+              <div className="p-4 rounded-2xl bg-[#050814] border border-slate-800 space-y-3">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <span className="font-bold text-slate-200">Master Speaker Volume: <b className="text-emerald-400">{Math.round(masterVolume * 100)}%</b></span>
+                  <div className="flex gap-2">
+                    <button onClick={testSpeaker} className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-bold">Test Sound</button>
+                    <button onClick={() => { setMutedAll(m => !m); stopVoice(); }} className={`px-3 py-1 rounded-lg font-bold ${mutedAll ? "bg-red-600 text-white" : "bg-slate-800 hover:bg-slate-700"}`}>
+                      {mutedAll ? "All Muted" : "Mute All"}
+                    </button>
+                  </div>
+                </div>
+                <input type="range" min="0" max="1" step="0.05" value={mutedAll ? 0 : masterVolume}
+                  onChange={e => { const v = parseFloat(e.target.value); setMasterVolume(v); if (v > 0 && mutedAll) setMutedAll(false); }}
+                  className="w-full accent-red-600" />
+
+                <div className="pt-3 border-t border-slate-800 space-y-2">
+                  <div className="flex flex-wrap justify-between items-center gap-2">
+                    <span className="font-bold text-slate-200">CEO Microphone Status & Live Check</span>
+                    <div className="flex gap-2">
+                      <button onClick={() => setCeoMicMuted(m => !m)} className={`px-3 py-1 rounded-lg font-bold ${ceoMicMuted ? "bg-red-600" : "bg-emerald-600"}`}>
+                        {ceoMicMuted ? "CEO Mic Muted" : "CEO Mic Active"}
+                      </button>
+                      <button onClick={toggleMicTest} className={`px-3 py-1 rounded-lg font-bold ${testingMic ? "bg-amber-500 text-black" : "bg-slate-800 hover:bg-slate-700"}`}>
+                        {testingMic ? "Stop Check" : "Test Mic"}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="w-full h-3 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+                    <div className="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 transition-all duration-75" style={{ width: `${micLevel}%` }}></div>
+                  </div>
+                  {micMsg && <div className="text-red-400 text-[11px]">{micMsg}</div>}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-slate-300">Individual Employee Volume & Mute</span>
+                  <button onClick={() => setEmpVolumes({})} className="text-[11px] text-indigo-400 hover:underline">Reset All 100%</button>
+                </div>
+                {listIds.map(id => {
+                  const emp = getEmp(id);
+                  const isM = !!mutedEmps[id] || mutedAll;
+                  const v = empVolumes[id] !== undefined ? empVolumes[id] : 1.0;
+                  return (
+                    <div key={id} className="p-2.5 rounded-xl bg-[#0f172a] border border-slate-800 flex items-center gap-3">
+                      <button onClick={() => toggleMuteEmp(id)} className={`px-2.5 py-1 rounded-lg font-bold ${isM ? "bg-red-600 text-white" : "bg-emerald-600/20 text-emerald-400"}`}>
+                        {isM ? "Muted" : "On"}
+                      </button>
+                      <div className="w-32 truncate">
+                        <div className="font-bold text-white truncate">{emp.name}</div>
+                        <div className="text-[10px] text-slate-400 truncate">{emp.designation}</div>
+                      </div>
+                      <input type="range" min="0" max="1" step="0.05" value={isM ? 0 : v}
+                        onChange={e => { const val = parseFloat(e.target.value); setEmpVolumes(p => ({ ...p, [id]: val })); if (val > 0 && mutedEmps[id]) toggleMuteEmp(id); }}
+                        className="flex-1 accent-emerald-500" />
+                      <span className="w-9 text-right font-mono text-slate-300">{isM ? "0%" : `${Math.round(v * 100)}%`}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function BoardroomProView({
+      employees, getEmp, meeting, setMeeting, meetSeconds, fmtTime,
+      mutedAll, setMutedAll, mutedEmps, toggleMuteEmp,
+      ceoMicMuted, setCeoMicMuted, masterVolume, empVolumes,
+      setShowMixer, setShowHrDir, refresh
+    }) {
+      const [meetTitle, setMeetTitle] = useState("Gautam AI Corp — CEO Live Boardroom");
+      const [agenda, setAgenda] = useState("Daily Strategy, YouTube & Product Review");
+      const [meetMsg, setMeetMsg] = useState("");
+      const [meetSpeaker, setMeetSpeaker] = useState("ALEX");
+      const [activeTalker, setActiveTalker] = useState(null);
+      const [bState, setBState] = useState("idle"); // idle | listening | thinking | speaking
+      const [heardTxt, setHeardTxt] = useState("");
+      const [errTxt, setErrTxt] = useState("");
+      const [handsFree, setHandsFree] = useState(false);
+      const [voiceSpeed, setVoiceSpeed] = useState(1.0);
+      const [layoutMode, setLayoutMode] = useState("grid"); // grid | spotlight
+      const [pinnedEmp, setPinnedEmp] = useState(null);
+      const [camOn, setCamOn] = useState(false);
+      const [screenOn, setScreenOn] = useState(false);
+      const [floatingEmoji, setFloatingEmoji] = useState("");
+      const [showTranscript, setShowTranscript] = useState(true);
+      const [copiedIdx, setCopiedIdx] = useState(null);
+      const [roundBusy, setRoundBusy] = useState(false);
+
+      const audioRef = useRef(null);
+      const recRef = useRef(null);
+      const videoRef = useRef(null);
+      const camStreamRef = useRef(null);
+      const stopRef = useRef(false);
+      const handsFreeRef = useRef(false);
+      const silenceRef = useRef(null);
+      const bufRef = useRef("");
+      const txEndRef = useRef(null);
+
+      useEffect(() => { handsFreeRef.current = handsFree; }, [handsFree]);
+      useEffect(() => { txEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [meeting?.transcript]);
+      useEffect(() => () => { stopAllAudio(); stopVideoStreams(); }, []);
+
+      const shortName = (emp) => (emp?.name || "").split(" ")[0];
+      const cleanSpeakerName = (sp) => {
+        if (!sp) return "System";
+        if (sp === "GAUTAM_CEO") return "Gautam Sir (CEO)";
+        const found = employees.find(e => e.id === sp);
+        return found ? found.name : sp;
+      };
+
+      const stopVideoStreams = () => {
+        if (camStreamRef.current) {
+          camStreamRef.current.getTracks().forEach(t => t.stop());
+          camStreamRef.current = null;
+        }
+        setCamOn(false);
+        setScreenOn(false);
+      };
+
+      const stopAllAudio = () => {
+        stopRef.current = true;
+        if (silenceRef.current) { clearTimeout(silenceRef.current); silenceRef.current = null; }
+        if (audioRef.current) { try { audioRef.current.pause(); } catch {} audioRef.current = null; }
+        if (recRef.current) { try { recRef.current.onend = null; recRef.current.stop(); } catch {} recRef.current = null; }
+        setBState("idle");
+        setActiveTalker(null);
+      };
+
+      const speakBoard = (text, voice, empId = null) => new Promise(async (resolve) => {
+        if (stopRef.current || mutedAll || !text) return resolve();
+        if (empId && mutedEmps[empId]) return resolve();
+        const ev = empId && empVolumes[empId] !== undefined ? empVolumes[empId] : 1.0;
+        const vol = Math.max(0, Math.min(1, masterVolume * ev));
+        if (vol <= 0.01) return resolve();
+
+        setBState("speaking");
+        if (empId) setActiveTalker(empId);
+        try {
+          const fd = new FormData();
+          fd.append("text", text);
+          fd.append("voice", voice || "hi-IN-MadhurNeural");
+          const blob = await fetch(`${API}/api/voice/tts`, { method: "POST", body: fd }).then(r => r.blob());
+          if (stopRef.current) return resolve();
+          const audio = new Audio(URL.createObjectURL(blob));
+          audio.volume = vol;
+          audio.playbackRate = voiceSpeed;
+          audioRef.current = audio;
+          audio.onended = () => {
+            audioRef.current = null;
+            setBState("idle");
+            setActiveTalker(null);
+            resolve();
+          };
+          audio.onerror = () => {
+            audioRef.current = null;
+            setBState("idle");
+            setActiveTalker(null);
+            resolve();
+          };
+          await audio.play();
+        } catch {
+          setBState("idle");
+          setActiveTalker(null);
+          resolve();
+        }
+      });
+
+      const startBoardMic = async () => {
+        if (ceoMicMuted) { setErrTxt("CEO Mic muted hai! Pehle unmute karein."); return; }
+        setErrTxt("");
+        stopAllAudio();
+        stopRef.current = false;
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { setErrTxt("Mic sirf Chrome/Edge mein chalta hai."); return; }
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          s.getTracks().forEach(t => t.stop());
+        } catch {
+          setErrTxt("Mic permission allow karein.");
+          return;
+        }
+        const rec = new SR();
+        rec.lang = "hi-IN";
+        rec.continuous = true;
+        rec.interimResults = true;
+        bufRef.current = "";
+        setHeardTxt("");
+        setBState("listening");
+
+        rec.onresult = (e) => {
+          let full = "";
+          for (let i = 0; i < e.results.length; i++) full += e.results[i][0].transcript + " ";
+          const cleaned = full.trim();
+          bufRef.current = cleaned;
+          setHeardTxt(cleaned);
+          if (silenceRef.current) clearTimeout(silenceRef.current);
+          if (handsFreeRef.current && cleaned.length >= 2) {
+            silenceRef.current = setTimeout(() => {
+              const toSend = bufRef.current.trim();
+              if (toSend) finishMicAndSend(toSend);
+            }, 1850);
+          }
+        };
+        rec.onerror = (e) => { if (e.error !== "no-speech") setErrTxt("Mic error: " + e.error); };
+        rec.onend = () => { setBState(s => s === "listening" ? "idle" : s); };
+        recRef.current = rec;
+        rec.start();
+      };
+
+      const finishMicAndSend = (overrideTxt = null) => {
+        if (silenceRef.current) { clearTimeout(silenceRef.current); silenceRef.current = null; }
+        if (recRef.current) { try { recRef.current.onend = null; recRef.current.stop(); } catch {} recRef.current = null; }
+        const finalMsg = (overrideTxt ?? bufRef.current ?? heardTxt ?? "").trim();
+        bufRef.current = "";
+        setHeardTxt("");
+        setBState("idle");
+        if (finalMsg) handleCommand(finalMsg);
+      };
+
+      // Spacebar shortcut inside active boardroom to interrupt & speak
+      useEffect(() => {
+        if (!meeting) return;
+        const onKey = (ev) => {
+          if (ev.code === "Space" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+            ev.preventDefault();
+            if (bState === "listening") finishMicAndSend();
+            else startBoardMic();
+          }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+      }, [meeting, bState, ceoMicMuted]);
+
+      const findEmployeeInText = (text) => {
+        const low = text.toLowerCase();
+        for (const [id, aliases] of Object.entries(ROLE_ALIASES)) {
+          if (aliases.some(a => low.includes(a))) return getEmp(id);
+        }
+        return null;
+      };
+
+      const startMeeting = async () => {
+        stopAllAudio();
+        stopRef.current = false;
+        const parts = ["ALEX", "NEON", "NOVA", "FINZO"];
+        const res = await fetch(`${API}/api/meetings/start`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: meetTitle, participants: parts })
+        }).then(r => r.json());
+        setMeeting({
+          ...res,
+          transcript: [{ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), speaker: "System", text: "Executive Boardroom live hai! Kisi par click karein ya Spacebar dabakar baat shuru karein." }]
+        });
+      };
+
+      const summonEmployee = async (empId, ceoMsg = null) => {
+        stopAllAudio();
+        stopRef.current = false;
+        const target = getEmp(empId);
+        const arrived = FEMALE_IDS.includes(target.id) ? "aa gayi" : "aa gaya";
+        const reply = `Ji Gautam Sir, main ${shortName(target)} ${arrived}! Bataiye kya hukm hai?`;
+        const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setMeeting(m => {
+          if (!m) return m;
+          const parts = m.participants.includes(target.id) ? m.participants : [...m.participants, target.id];
+          const logs = ceoMsg
+            ? [...m.transcript, { time: t, speaker: "Gautam Sir (CEO)", text: ceoMsg }, { time: t, speaker: target.name, text: reply }]
+            : [...m.transcript, { time: t, speaker: target.name, text: reply }];
+          return { ...m, participants: parts, transcript: logs };
+        });
+        setMeetSpeaker(target.id);
+        await speakBoard(reply, target.voice, target.id);
+        if (handsFreeRef.current && !stopRef.current) setTimeout(() => startBoardMic(), 250);
+      };
+
+      const summonAll = async (ceoMsg = "Sabko bulao") => {
+        stopAllAudio();
+        stopRef.current = false;
+        const allHeads = ["ALEX", "NEON", "NOVA", "FINZO", "SOPHIA", "VISION", "LUCAS", "REX"];
+        const reply = "Ji Gautam Sir, sabhi department heads abhi live boardroom mein aa gaye hain!";
+        const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setMeeting(m => m ? {
+          ...m,
+          participants: allHeads,
+          transcript: [...m.transcript, { time: t, speaker: "Gautam Sir (CEO)", text: ceoMsg }, { time: t, speaker: "Arjun (MD)", text: reply }]
+        } : null);
+        setMeetSpeaker("ALEX");
+        await speakBoard(reply, "hi-IN-MadhurNeural", "ALEX");
+      };
+
+      const removeFromRoom = (empId, ev) => {
+        if (ev) ev.stopPropagation();
+        if (!meeting) return;
+        if (activeTalker === empId) stopAllAudio();
+        if (pinnedEmp === empId) setPinnedEmp(null);
+        setMeeting(m => m ? { ...m, participants: m.participants.filter(x => x !== empId) } : null);
+      };
+
+      const focusEmployee = async (empId) => {
+        stopAllAudio();
+        stopRef.current = false;
+        setMeetSpeaker(empId);
+        const emp = getEmp(empId);
+        const ack = "Haan Yes Sir, boliye!";
+        const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setMeeting(m => m ? { ...m, transcript: [...m.transcript, { time: t, speaker: emp.name, text: ack }] } : null);
+        await speakBoard(ack, emp.voice, empId);
+        if (handsFreeRef.current && !stopRef.current) setTimeout(() => startBoardMic(), 250);
+      };
+
+      const askRoundtable = async () => {
+        if (!meeting || roundBusy) return;
+        const topic = meetMsg.trim() || `Boardroom update on: ${agenda}`;
+        setMeetMsg("");
+        setHeardTxt("");
+        stopAllAudio();
+        stopRef.current = false;
+        setRoundBusy(true);
+        const panel = meeting.participants.slice(0, 3);
+        const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setMeeting(m => m ? { ...m, transcript: [...m.transcript, { time: t, speaker: "Gautam Sir (CEO)", text: `[ROUNDTABLE] ${topic}` }] } : null);
+
+        for (const pid of panel) {
+          if (stopRef.current) break;
+          setMeetSpeaker(pid);
+          setBState("thinking");
+          try {
+            const emp = getEmp(pid);
+            const res = await fetch(`${API}/api/chat/live`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ employee_id: pid, message: `[Boardroom Roundtable - 2 short crisp Hinglish lines]: ${topic}`, voice_mode: true })
+            }).then(r => r.json());
+            const reply = res.reply || "Ji Gautam Sir, sab track par hai.";
+            const rt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            setMeeting(m => m ? { ...m, transcript: [...m.transcript, { time: rt, speaker: emp.name, text: reply }] } : null);
+            await speakBoard(reply, res.voice || emp.voice, pid);
+          } catch {}
+        }
+        setRoundBusy(false);
+        setBState("idle");
+        refresh();
+      };
+
+      const handleCommand = async (customText) => {
+        const msg = (customText ?? meetMsg).trim();
+        if (!msg || !meeting) return;
+        stopAllAudio();
+        stopRef.current = false;
+        setMeetMsg("");
+        setHeardTxt("");
+        const low = msg.toLowerCase();
+
+        if (/(list|लिस्ट|kitne|कितने|hire|हायर|salary|सैलरी|directory)/.test(low)) setShowHrDir(true);
+        if (/(sab\s*ko|सब\s*को|sabhi|सभी|all)/.test(low) && /(bulao|बुलाओ|call|join|lao|लाओ)/.test(low)) {
+          await summonAll(msg);
+          return;
+        }
+        if (/(bulao|बुलाओ|call |lao|लाओ|join)/.test(low)) {
+          const target = findEmployeeInText(msg);
+          if (target) { await summonEmployee(target.id, msg); return; }
+        }
+        if (/(bahar|बाहर|bhejo|भेजो|hatao|हटाओ|remove)/.test(low)) {
+          const target = findEmployeeInText(msg);
+          if (target && meeting.participants.includes(target.id)) {
+            removeFromRoom(target.id);
+            const reply = `Thik hai Gautam Sir, main desk par ja ${FEMALE_IDS.includes(target.id) ? "rahi" : "raha"} hoon.`;
+            await speakBoard(reply, target.voice, target.id);
+            return;
+          }
+        }
+
+        const named = findEmployeeInText(msg);
+        const speakerId = named ? named.id : meetSpeaker;
+        if (named && !meeting.participants.includes(named.id)) {
+          setMeeting(m => m ? { ...m, participants: [...m.participants, named.id] } : null);
+        }
+        setMeetSpeaker(speakerId);
+        setBState("thinking");
+
+        const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setMeeting(m => m ? { ...m, transcript: [...m.transcript, { time: t, speaker: "Gautam Sir (CEO)", text: msg }] } : null);
+
+        try {
+          const emp = getEmp(speakerId);
+          const res = await fetch(`${API}/api/chat/live`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              employee_id: speakerId,
+              message: `[Live Boardroom Meeting | Monthly Company Budget is strictly ₹1,000 INR]: ${msg}`,
+              voice_mode: true
+            })
+          }).then(r => r.json());
+          const reply = res.reply || "Ji Gautam Sir, samajh gaya.";
+          const rt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          setMeeting(m => m ? { ...m, transcript: [...m.transcript, { time: rt, speaker: emp.name, text: reply, empId: speakerId, voice: res.voice || emp.voice }] } : null);
+          refresh();
+          await speakBoard(reply, res.voice || emp.voice, speakerId);
+          if (handsFreeRef.current && !stopRef.current) setTimeout(() => startBoardMic(), 250);
+        } catch (err) {
+          setErrTxt("Reply error: " + err.message);
+          setBState("idle");
+        }
+      };
+
+      const toggleCam = async () => {
+        if (camOn) { stopVideoStreams(); return; }
+        stopVideoStreams();
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ video: true });
+          camStreamRef.current = s;
+          setCamOn(true);
+          setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = s; }, 80);
+        } catch { setErrTxt("Camera permission nahi mili."); }
+      };
+
+      const toggleScreen = async () => {
+        if (screenOn) { stopVideoStreams(); return; }
+        stopVideoStreams();
+        try {
+          const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
+          camStreamRef.current = s;
+          setScreenOn(true);
+          s.getVideoTracks()[0].onended = () => stopVideoStreams();
+          setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = s; }, 80);
+        } catch { setErrTxt("Screen share cancel ho gaya."); }
+      };
+
+      const fireReaction = (em) => {
+        setFloatingEmoji(em);
+        setTimeout(() => setFloatingEmoji(""), 1800);
+      };
+
+      const downloadNotes = () => {
+        if (!meeting) return;
+        const txt = `GAUTAM AI CORP — BOARDROOM MINUTES\nTitle: ${meetTitle}\nAgenda: ${agenda}\n\n` +
+          meeting.transcript.map(x => `[${x.time}] ${cleanSpeakerName(x.speaker)}: ${x.text}`).join("\n\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" }));
+        a.download = `Boardroom_Notes_${Date.now()}.txt`;
+        a.click();
+      };
+
+      const clearTranscript = () => {
+        setMeeting(m => m ? { ...m, transcript: [{ time: "Now", speaker: "System", text: "Transcript clear ho gaya." }] } : null);
+      };
+
+      const effectiveSpotlight = pinnedEmp || (layoutMode === "spotlight" ? (activeTalker || meetSpeaker) : null);
+
+      if (!meeting) {
+        return (
+          <div className="flex-1 flex items-center justify-center p-6 bg-[#060a16]">
+            <div className="max-w-lg w-full bg-[#0c1326] p-6 rounded-3xl border border-slate-800 shadow-2xl space-y-4 text-center">
+              <div className="flex justify-center gap-3">
+                {["ALEX", "NEON", "NOVA", "FINZO"].map(id => (
+                  <div key={id} className="w-20 h-24 rounded-2xl overflow-hidden border border-slate-700">
+                    <FullBodyCharacter empId={id} talking={id === "ALEX"} />
+                  </div>
+                ))}
+              </div>
+              <div>
+                <h2 className="font-bold text-xl text-white">Executive Video Boardroom Pro</h2>
+                <p className="text-xs text-slate-400 mt-1">Hands-free live voice, screen share, roundtable opinion aur full audio controller</p>
+              </div>
+              <div className="space-y-2 text-left">
+                <input value={meetTitle} onChange={e => setMeetTitle(e.target.value)} placeholder="Meeting Title" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none focus:border-red-500" />
+                <input value={agenda} onChange={e => setAgenda(e.target.value)} placeholder="Meeting Agenda" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none focus:border-red-500" />
+              </div>
+              <button onClick={startMeeting} className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 font-bold text-sm shadow-lg shadow-red-600/25">
+                Start Live Boardroom
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      const gridCols = meeting.participants.length + 1 <= 2 ? "grid-cols-2" : meeting.participants.length + 1 <= 6 ? "grid-cols-3" : "grid-cols-4";
+
+      return (
+        <div className="flex-1 flex flex-col overflow-hidden p-3 gap-2.5 bg-[#060a16] relative">
+          {floatingEmoji && (
+            <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 text-6xl animate-bounce pointer-events-none">{floatingEmoji}</div>
+          )}
+
+          {/* Top Room Info Bar */}
+          <div className="px-3.5 py-2 rounded-2xl bg-[#0c1326] border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="px-2 py-0.5 rounded-full bg-red-600/20 text-red-400 font-bold text-[10px] animate-pulse">● LIVE</span>
+              <span className="font-bold text-white truncate">{meetTitle}</span>
+              <span className="text-[11px] text-slate-400 hidden md:inline truncate">· {agenda}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-emerald-400 font-mono text-[11px]">{fmtTime(meetSeconds)}</span>
+              <button onClick={() => { setPinnedEmp(null); setLayoutMode(m => m === "grid" ? "spotlight" : "grid"); }}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-indigo-600 text-[11px] font-bold">
+                {layoutMode === "grid" ? "Spotlight View" : "Grid View"}
+              </button>
+              <button onClick={() => setShowTranscript(v => !v)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${showTranscript ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-300"}`}>
+                Transcript
+              </button>
+            </div>
+          </div>
+
+          {/* Center Stage + Transcript */}
+          <div className="flex-1 flex gap-3 overflow-hidden min-h-0">
+            <div className="flex-1 flex flex-col gap-2 overflow-hidden min-w-0">
+              {/* Video Tiles Grid or Spotlight */}
+              <div className={`grid ${effectiveSpotlight ? "grid-cols-1" : gridCols} gap-3 flex-1 overflow-y-auto pr-0.5`}>
+                {/* CEO Tile */}
+                {!effectiveSpotlight && (
+                  <div className={`relative rounded-2xl bg-gradient-to-br from-[#0e1730] to-[#080d1d] border-2 flex items-center justify-center overflow-hidden min-h-[195px] ${bState === "listening" ? "border-amber-400 shadow-lg shadow-amber-500/20" : "border-indigo-500/60"}`}>
+                    {(camOn || screenOn) ? (
+                      <video ref={videoRef} autoPlay muted className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="text-center space-y-2">
+                        <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-2xl font-black shadow-lg">GP</div>
+                        <div className="text-[11px] text-slate-400">{bState === "listening" ? "Listening..." : "CEO Desk Ready"}</div>
+                      </div>
+                    )}
+                    <button onClick={() => setCeoMicMuted(m => !m)}
+                      className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10px] font-bold ${ceoMicMuted ? "bg-red-600 text-white" : "bg-black/70 text-emerald-400"}`}>
+                      {ceoMicMuted ? "Mic Muted" : "Mic On"}
+                    </button>
+                    <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur text-[11px] font-bold text-white">
+                      Gautam Sir (CEO) {screenOn && <span className="text-emerald-400">· Sharing</span>}
+                    </div>
+                  </div>
+                )}
+
+                {/* Employee Video Tiles */}
+                {meeting.participants.filter(p => !effectiveSpotlight || effectiveSpotlight === p).map(p => {
+                  const emp = getEmp(p);
+                  const talking = activeTalker === p && bState === "speaking";
+                  const isSelected = meetSpeaker === p;
+                  const isMuted = !!mutedEmps[p] || mutedAll;
+                  return (
+                    <div key={p} onClick={() => focusEmployee(p)}
+                      className={`group relative rounded-2xl overflow-hidden border-2 cursor-pointer min-h-[195px] transition ${talking ? "border-emerald-400 shadow-lg shadow-emerald-500/25" : isSelected ? "border-red-500" : "border-slate-800 hover:border-slate-600"}`}>
+                      <FullBodyCharacter empId={p} talking={talking} />
+
+                      {/* Top Right Tile Actions */}
+                      <div className="absolute top-2.5 right-2.5 flex gap-1">
+                        <button onClick={(e) => toggleMuteEmp(p, e)} title="Mute/Unmute"
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold ${isMuted ? "bg-red-600 text-white" : "bg-black/70 hover:bg-slate-700 text-slate-200"}`}>
+                          {isMuted ? "Mute" : "Audio"}
+                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); setPinnedEmp(pinnedEmp === p ? null : p); }} title="Spotlight"
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold ${pinnedEmp === p ? "bg-indigo-600 text-white" : "bg-black/70 hover:bg-slate-700 text-slate-200"}`}>
+                          {pinnedEmp === p ? "Unpin" : "Pin"}
+                        </button>
+                        <button onClick={(e) => removeFromRoom(p, e)} title="Send back to desk"
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold bg-black/70 hover:bg-red-600 text-slate-300 hover:text-white opacity-80 group-hover:opacity-100">
+                          x
+                        </button>
+                      </div>
+
+                      {/* Speaking Wave */}
+                      {talking && (
+                        <div className="absolute top-2.5 left-2.5 flex gap-0.5 items-end bg-black/75 px-2.5 py-1.5 rounded-full">
+                          {[1,2,3,4].map(i => <div key={i} className="w-1 bg-emerald-400 rounded-full wave-bar" style={{ animationDelay: `${i * 0.1}s` }}></div>)}
+                        </div>
+                      )}
+
+                      {/* Bottom Nameplate with Role */}
+                      <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                        <div className="px-2.5 py-1 rounded-xl bg-black/75 backdrop-blur min-w-0">
+                          <div className="text-[11px] font-bold text-white truncate">{emp.name} {isMuted && <span className="text-red-400">(Muted)</span>}</div>
+                          <div className="text-[9px] text-slate-300 truncate">{emp.designation}</div>
+                        </div>
+                        {isSelected && <span className="px-2 py-0.5 rounded-full bg-red-600 text-[9px] font-bold text-white shrink-0">Active</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Live Heard / Error Banner */}
+              {(heardTxt || errTxt || bState === "thinking") && (
+                <div className="px-3.5 py-1.5 rounded-xl bg-[#0e1529] border border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
+                  {heardTxt && <span className="text-amber-300 font-semibold truncate">Sun raha hoon: "{heardTxt}"</span>}
+                  {bState === "thinking" && !heardTxt && <span className="text-indigo-300 font-semibold">{getEmp(meetSpeaker).name.split(" ")[0]} reply taiyar kar raha hai...</span>}
+                  {errTxt && <span className="text-red-400 font-semibold">{errTxt}</span>}
+                  {bState === "listening" && (
+                    <button onClick={() => finishMicAndSend()} className="ml-auto px-2.5 py-0.5 rounded-lg bg-amber-500 text-black text-[10px] font-bold shrink-0">Send Now</button>
+                  )}
+                </div>
+              )}
+
+              {/* PRO FLOATING CONTROLLER DOCK */}
+              <div className="p-2.5 rounded-2xl bg-[#0c1326] border border-slate-800 space-y-2 shrink-0">
+                {/* Row 1: Team Summon, Roundtable, Reactions & Speed */}
+                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                  <button onClick={() => summonAll("Sabko bulao")} className="px-2.5 py-1 rounded-lg bg-red-600/90 hover:bg-red-600 font-bold text-white">Sabko Bulao</button>
+                  <button onClick={() => summonEmployee("SOPHIA", "HR ko bulao")} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-semibold">HR (Priya)</button>
+                  <button disabled={roundBusy} onClick={askRoundtable} className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold disabled:opacity-50">
+                    {roundBusy ? "Roundtable..." : "Sabki Rai Lo"}
+                  </button>
+                  <button onClick={() => setShowHrDir(true)} className="px-2.5 py-1 rounded-lg bg-purple-600/80 hover:bg-purple-600 font-bold">HR List</button>
+                  <select onChange={e => { if (e.target.value) { summonEmployee(e.target.value); e.target.value = ""; } }}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] outline-none">
+                    <option value="">+ Add Employee...</option>
+                    {employees.map(e => <option key={e.id} value={e.id}>{e.name} ({e.designation})</option>)}
+                  </select>
+
+                  <div className="ml-auto flex items-center gap-1">
+                    {["👏", "👍", "🔥", "💡"].map(em => (
+                      <button key={em} onClick={() => fireReaction(em)} className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">{em}</button>
+                    ))}
+                    <select value={voiceSpeed} onChange={e => setVoiceSpeed(parseFloat(e.target.value))}
+                      className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[10px] outline-none" title="Voice Speed">
+                      <option value="0.9">0.9x</option>
+                      <option value="1">1.0x</option>
+                      <option value="1.15">1.15x</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Row 2: Main Meeting Controller Bar */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {bState === "listening" ? (
+                    <button onClick={() => finishMicAndSend()} className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold animate-pulse">
+                      Done - Send
+                    </button>
+                  ) : (
+                    <button onClick={startBoardMic} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${ceoMicMuted ? "bg-red-900 text-red-300" : "bg-emerald-600 hover:bg-emerald-500 text-white"}`}>
+                      {bState === "speaking" ? "Interrupt" : ceoMicMuted ? "Muted" : "Bolein"}
+                    </button>
+                  )}
+
+                  <button onClick={() => setHandsFree(h => !h)}
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold ${handsFree ? "bg-emerald-600/25 border border-emerald-500/50 text-emerald-300" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}>
+                    {handsFree ? "Hands-Free: ON" : "Hands-Free: OFF"}
+                  </button>
+                  <button onClick={() => setCeoMicMuted(m => !m)} className={`px-2.5 py-2 rounded-xl text-[11px] font-bold ${ceoMicMuted ? "bg-red-600 text-white" : "bg-slate-800 hover:bg-slate-700"}`}>
+                    {ceoMicMuted ? "Unmute Mic" : "Mute Mic"}
+                  </button>
+                  <button onClick={toggleCam} className={`px-2.5 py-2 rounded-xl text-[11px] font-bold ${camOn ? "bg-indigo-600 text-white" : "bg-slate-800 hover:bg-slate-700"}`}>
+                    {camOn ? "Cam On" : "Cam"}
+                  </button>
+                  <button onClick={toggleScreen} className={`px-2.5 py-2 rounded-xl text-[11px] font-bold ${screenOn ? "bg-emerald-600 text-white" : "bg-slate-800 hover:bg-slate-700"}`}>
+                    {screenOn ? "Stop Share" : "Share"}
+                  </button>
+                  <button onClick={() => setShowMixer(true)} className="px-2.5 py-2 rounded-xl bg-indigo-600/25 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-600 hover:text-white text-[11px] font-bold">
+                    Mixer
+                  </button>
+                  <button onClick={stopAllAudio} className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-red-600 text-red-300 hover:text-white text-[11px] font-bold">
+                    Stop
+                  </button>
+
+                  <input
+                    value={meetMsg}
+                    onChange={e => setMeetMsg(e.target.value)}
+                    onKeyDown={e => e.key === "Enter" && handleCommand()}
+                    placeholder={`Ask ${getEmp(meetSpeaker).name.split(" ")[0]} ya command dein (Space = Bolna)...`}
+                    className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-red-500 text-xs outline-none"
+                  />
+                  <button onClick={() => handleCommand()} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Send</button>
+                  <button onClick={() => { stopAllAudio(); stopVideoStreams(); setPinnedEmp(null); setMeeting(null); }}
+                    className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold">Leave</button>
+                </div>
+              </div>
+            </div>
+
+            {/* Upgraded Live Transcript Sidebar */}
+            {showTranscript && (
+              <div className="w-76 max-w-[300px] bg-[#0a0f1f] border border-slate-800 rounded-2xl p-3.5 flex flex-col shrink-0">
+                <div className="flex justify-between items-center pb-2 mb-2 border-b border-slate-800">
+                  <span className="font-bold text-xs text-white">Live Transcript</span>
+                  <div className="flex gap-1.5">
+                    <button onClick={downloadNotes} className="px-2 py-0.5 rounded bg-slate-800 hover:bg-indigo-600 text-[10px] font-bold">Save</button>
+                    <button onClick={clearTranscript} className="px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600 text-[10px] font-bold">Clear</button>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto space-y-2 text-xs pr-0.5">
+                  {meeting.transcript.map((t, i) => {
+                    const spName = cleanSpeakerName(t.speaker);
+                    const isCeo = spName.includes("Gautam");
+                    return (
+                      <div key={i} className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${isCeo ? "bg-red-600/15 border-red-500/30" : "bg-slate-900/90 border-slate-800"}`}>
+                        <div className="flex justify-between items-center text-[10px]">
+                          <b className={isCeo ? "text-red-400" : "text-indigo-300"}>{spName}</b>
+                          <span className="text-slate-500">{t.time}</span>
+                        </div>
+                        <div className="text-slate-200 leading-relaxed select-text">{t.text}</div>
+                        <div className="flex gap-2 pt-0.5 text-[10px] text-slate-400">
+                          {!isCeo && t.speaker !== "System" && (
+                            <button onClick={() => speakBoard(t.text, t.voice || "hi-IN-MadhurNeural", t.empId || null)} className="hover:text-emerald-400 font-semibold">Play</button>
+                          )}
+                          <button onClick={() => { navigator.clipboard?.writeText(t.text); setCopiedIdx(i); setTimeout(() => setCopiedIdx(null), 1200); }} className="hover:text-white font-semibold">
+                            {copiedIdx === i ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={txEndRef} />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+    // === BOARDROOM_PRO_END ===
+
+    // === AI_STATUS_MODAL_START ===
+    function AiKeyMonitorModal({ aiStatus, onClose, onUpdated }) {
+      const [primary, setPrimary] = useState(aiStatus?.primary_provider || "sensenova");
+      const [snKey, setSnKey] = useState("");
+      const [snUrl, setSnUrl] = useState(aiStatus?.sensenova_base_url || "https://api.sensenova.ai/v1");
+      const [snModel, setSnModel] = useState(aiStatus?.sensenova_model || "SenseNova-6.9-Flash");
+      const [testing, setTesting] = useState(false);
+      const [testRes, setTestRes] = useState("");
+
+      const saveConfig = async () => {
+        const res = await fetch(`${API}/api/ai/config`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            primary_provider: primary,
+            sensenova_api_key: snKey,
+            sensenova_base_url: snUrl,
+            sensenova_model: snModel
+          })
+        }).then(r => r.json());
+        onUpdated(res);
+        setSnKey("");
+        setTestRes("Settings saved!");
+      };
+
+      const runTest = async () => {
+        setTesting(true);
+        setTestRes("Testing active API key...");
+        try {
+          const r = await fetch(`${API}/api/ai/test`, { method: "POST" }).then(x => x.json());
+          if (r.status) onUpdated(r.status);
+          setTestRes(r.ok ? `SUCCESS (${r.status?.last_used?.provider} · ${r.status?.last_used?.latency_ms}ms): ${r.reply}` : `FAIL: ${r.reply}`);
+        } catch (e) {
+          setTestRes("Test error: " + e.message);
+        }
+        setTesting(false);
+      };
+
+      const lu = aiStatus?.last_used || {};
+      const keys = aiStatus?.keys || {};
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#0b1224] border border-cyan-500/50 rounded-3xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-3.5 bg-[#0f172a] border-b border-slate-800 flex justify-between items-center">
+              <div>
+                <div className="font-bold text-sm text-white">Live API Key & AI Engine Monitor</div>
+                <div className="text-[11px] text-slate-400">Abhi konsi API key aur model chal raha hai — yahin se switch ya test karein</div>
+              </div>
+              <button onClick={onClose} className="px-3 py-1 rounded-xl bg-slate-800 hover:bg-red-600 text-xs font-bold">Close</button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              {/* Currently Active Telemetry */}
+              <div className="p-3.5 rounded-2xl bg-[#050814] border border-emerald-500/30 space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-emerald-400 font-bold uppercase text-[10px]">● Currently Active Engine</span>
+                  <span className="text-[10px] text-slate-400">{lu.updated_at || "Ready"} · {lu.latency_ms || 0}ms</span>
+                </div>
+                <div className="text-sm font-bold text-white uppercase">{lu.provider || primary} · <span className="text-cyan-300">{lu.model || snModel}</span></div>
+                <div className="text-[11px] text-slate-300">Active Key: <code className="px-2 py-0.5 rounded bg-slate-900 text-amber-300 font-mono">{lu.key_mask || keys[primary] || "Not Set"}</code></div>
+              </div>
+
+              {/* Saved Keys Overview */}
+              <div className="grid grid-cols-3 gap-2 text-[10px]">
+                {[
+                  ["sensenova", "SenseNova", keys.sensenova],
+                  ["gemini", "Gemini", keys.gemini],
+                  ["openai", "OpenAI", keys.openai]
+                ].map(([k, lbl, mask]) => (
+                  <button key={k} onClick={() => setPrimary(k)}
+                    className={`p-2.5 rounded-xl border text-left transition ${primary === k ? "bg-cyan-600/20 border-cyan-400 text-white" : "bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-600"}`}>
+                    <div className="font-bold">{lbl} {primary === k ? "✓" : ""}</div>
+                    <div className="font-mono text-[9px] mt-0.5 truncate text-amber-300">{mask || "Not Set"}</div>
+                  </button>
+                ))}
+              </div>
+
+              {/* SenseNova Quick Config */}
+              <div className="space-y-2 pt-1 border-t border-slate-800">
+                <div className="font-bold text-slate-300">SenseNova Settings (Optional Update)</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={snModel} onChange={e => setSnModel(e.target.value)} placeholder="Model (SenseNova-6.9-Flash)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none" />
+                  <input value={snUrl} onChange={e => setSnUrl(e.target.value)} placeholder="Base URL" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none" />
+                </div>
+                <input value={snKey} onChange={e => setSnKey(e.target.value)} placeholder="Nayi SenseNova API key daalein (optional)..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono" />
+              </div>
+
+              {testRes && (
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-[11px] text-cyan-200 select-text">{testRes}</div>
+              )}
+
+              <div className="flex gap-2">
+                <button onClick={saveConfig} className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Save & Apply</button>
+                <button disabled={testing} onClick={runTest} className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold disabled:opacity-50">
+                  {testing ? "Testing..." : "Test Live Key"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    // === AI_STATUS_MODAL_END ===
+
+    function App() {
+      const [tab, setTab] = useState("meeting");
+      const [overview, setOverview] = useState(null);
+      const [employees, setEmployees] = useState([]);
+      const [selectedEmp, setSelectedEmp] = useState("ALEX");
+      const [messages, setMessages] = useState([]);
+      const [input, setInput] = useState("");
+      const [files, setFiles] = useState([]);
+      const [openFile, setOpenFile] = useState(null);
+      const [keyForm, setKeyForm] = useState({ provider: "gemini", api_key: "" });
+
+      const [voiceState, setVoiceState] = useState("idle");
+      const [liveHeard, setLiveHeard] = useState("");
+      const [micError, setMicError] = useState("");
+      const [showMixer, setShowMixer] = useState(false);
+      const [showHrDir, setShowHrDir] = useState(false);
+      const [navOpen, setNavOpen] = useState(true);
+      const [globalRefreshing, setGlobalRefreshing] = useState(false);
+      const [reloadSignal, setReloadSignal] = useState(0);
+      const [serverOnline, setServerOnline] = useState(true);
+      const [aiStatus, setAiStatus] = useState(null);
+      const [showAiMonitor, setShowAiMonitor] = useState(false);
+      const [hrSearch, setHrSearch] = useState("");
+      const [mutedAll, setMutedAll] = useState(false);
+      const [ceoMicMuted, setCeoMicMuted] = useState(false);
+      const [masterVolume, setMasterVolume] = useState(1.0);
+      const [mutedEmps, setMutedEmps] = useState({});
+      const [empVolumes, setEmpVolumes] = useState({});
+
+      const [meeting, setMeeting] = useState(null);
+      const [meetTitle, setMeetTitle] = useState("Gautam AI Corp — CEO Live Boardroom");
+      const [meetMsg, setMeetMsg] = useState("");
+      const [activeTalker, setActiveTalker] = useState(null);
+      const [meetSpeaker, setMeetSpeaker] = useState("ALEX");
+      const [pinnedEmp, setPinnedEmp] = useState(null);
+      const [camOn, setCamOn] = useState(false);
+      const [meetSeconds, setMeetSeconds] = useState(0);
+
+      const audioRef = useRef(null);
+      const recRef = useRef(null);
+      const videoRef = useRef(null);
+      const camStreamRef = useRef(null);
+      const stopQueueRef = useRef(false);
+      const speechBufRef = useRef("");
+      const speechCbRef = useRef(null);
+
+      useEffect(() => {
+        if (!meeting) { setMeetSeconds(0); return; }
+        const iv = setInterval(() => setMeetSeconds(s => s + 1), 1000);
+        return () => clearInterval(iv);
+      }, [meeting]);
+
+      const fmtTime = (s) => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+
+      const refresh = async () => {
+        try {
+          const [ov, em, fl] = await Promise.all([
+            fetch(`${API}/api/overview`).then(r => r.json()),
+            fetch(`${API}/api/employees`).then(r => r.json()),
+            fetch(`${API}/api/workspace/files`).then(r => r.json())
+          ]);
+          setOverview(ov); setEmployees(em); setFiles(fl);
+          fetch(`${API}/api/ai/status`).then(r => r.json()).then(setAiStatus).catch(() => {});
+          setServerOnline(true);
+        } catch {
+          setServerOnline(false);
+        }
+      };
+
+      const handleGlobalRefresh = async () => {
+        setGlobalRefreshing(true);
+        await refresh();
+        setReloadSignal(s => s + 1);
+        setTimeout(() => setGlobalRefreshing(false), 350);
+      };
+
+      const toggleFullscreen = () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      };
+
+      const loadChat = async (id) => {
+        try { setMessages(await fetch(`${API}/api/chat/${id}`).then(r => r.json())); } catch {}
+      };
+
+      useEffect(() => { refresh(); const iv = setInterval(refresh, 7000); return () => clearInterval(iv); }, []);
+      useEffect(() => { loadChat(selectedEmp); }, [selectedEmp]);
+
+      const getEmp = (id) => employees.find(e => e.id === id) || { id, name: id, designation: "AI Agent", voice: "hi-IN-MadhurNeural" };
+      const shortName = (emp) => (emp?.name || "").split(" ")[0];
+
+      const stopVoice = () => {
+        stopQueueRef.current = true;
+        if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+        if (recRef.current) { try { recRef.current.stop(); } catch {} }
+        setVoiceState("idle");
+        setActiveTalker(null);
+      };
+
+      const toggleMuteEmp = (empId, e) => {
+        if (e) e.stopPropagation();
+        setMutedEmps(prev => {
+          const next = !prev[empId];
+          if (next && activeTalker === empId) stopVoice();
+          return { ...prev, [empId]: next };
+        });
+      };
+
+      const speakAsync = (text, voice, empId = null) => new Promise(async (resolve) => {
+        if (stopQueueRef.current || mutedAll) return resolve();
+        if (empId && mutedEmps[empId]) return resolve();
+        const vol = Math.max(0, Math.min(1, masterVolume * (empId && empVolumes[empId] !== undefined ? empVolumes[empId] : 1.0)));
+        if (vol <= 0.01) return resolve();
+        setVoiceState("speaking");
+        if (empId) setActiveTalker(empId);
+        try {
+          const fd = new FormData();
+          fd.append("text", text); fd.append("voice", voice || "hi-IN-MadhurNeural");
+          const blob = await fetch(`${API}/api/voice/tts`, { method: "POST", body: fd }).then(r => r.blob());
+          if (stopQueueRef.current) return resolve();
+          const audio = new Audio(URL.createObjectURL(blob));
+          audio.volume = vol;
+          audioRef.current = audio;
+          audio.onended = () => { setVoiceState("idle"); setActiveTalker(null); resolve(); };
+          audio.onerror = () => { setVoiceState("idle"); setActiveTalker(null); resolve(); };
+          audio.play();
+        } catch { setVoiceState("idle"); setActiveTalker(null); resolve(); }
+      });
+
+      // CONTINUOUS MIC (NO MID-SENTENCE CUT-OFF)
+      const startListening = async (onTranscript) => {
+        if (ceoMicMuted) { setMicError("CEO Mic Muted hai!"); return; }
+        setMicError(""); setLiveHeard(""); stopVoice();
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { setMicError("Mic sirf Chrome/Edge mein chalta hai."); return; }
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          s.getTracks().forEach(t => t.stop());
+        } catch { setMicError("Mic permission blocked hai!"); return; }
+        const rec = new SR();
+        rec.lang = "hi-IN";
+        rec.continuous = true;
+        rec.interimResults = true;
+        speechBufRef.current = "";
+        speechCbRef.current = onTranscript;
+        rec.onstart = () => setVoiceState("listening");
+        rec.onresult = (e) => {
+          let fullFinal = "", interim = "";
+          for (let i = 0; i < e.results.length; i++) {
+            if (e.results[i].isFinal) fullFinal += e.results[i][0].transcript + " ";
+            else interim += e.results[i][0].transcript;
+          }
+          speechBufRef.current = (fullFinal + interim).trim();
+          setLiveHeard(speechBufRef.current);
+        };
+        rec.onerror = (e) => { if (e.error !== "no-speech") setMicError("Mic error: " + e.error); };
+        rec.onend = () => { setVoiceState(v => v === "listening" ? "idle" : v); };
+        recRef.current = rec; rec.start();
+      };
+
+      const finishAndSendSpeech = () => {
+        if (recRef.current) { try { recRef.current.stop(); } catch {} }
+        setVoiceState("idle");
+        const finalMsg = (speechBufRef.current || liveHeard || "").trim();
+        speechBufRef.current = "";
+        setLiveHeard("");
+        if (finalMsg && speechCbRef.current) {
+          const cb = speechCbRef.current;
+          speechCbRef.current = null;
+          cb(finalMsg);
+        }
+      };
+
+      const findEmployeeInText = (text) => {
+        const low = text.toLowerCase();
+        for (const [id, aliases] of Object.entries(ROLE_ALIASES)) {
+          if (aliases.some(a => low.includes(a))) return getEmp(id);
+        }
+        return null;
+      };
+
+      const startMeeting = async () => {
+        stopVoice(); stopQueueRef.current = false;
+        const parts = ["ALEX", "NEON", "NOVA", "FINZO"];
+        const res = await fetch(`${API}/api/meetings/start`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: meetTitle, participants: parts })
+        }).then(r => r.json());
+        setMeeting({ ...res, transcript: [{ time: "Now", speaker: "System", text: "Boardroom live hai! Aaram se poori baat bolein aur phir 'Send' dabayein." }] });
+      };
+
+      const summonEmployeeNow = async (empId, ceoMsg = null) => {
+        stopVoice(); stopQueueRef.current = false;
+        const target = getEmp(empId);
+        const arrived = FEMALE_IDS.includes(target.id) ? "aa gayi" : "aa gaya";
+        const reply = `Ji Gautam Sir, main ${shortName(target)} ${arrived}! Bataiye sir, kya hukm hai?`;
+        setMeeting(m => {
+          if (!m) return m;
+          const parts = m.participants.includes(target.id) ? m.participants : [...m.participants, target.id];
+          const logs = ceoMsg ? [...m.transcript, { time: "Now", speaker: "Gautam Sir", text: ceoMsg }, { time: "Now", speaker: target.name, text: reply }] : [...m.transcript, { time: "Now", speaker: target.name, text: reply }];
+          return { ...m, participants: parts, transcript: logs };
+        });
+        setMeetSpeaker(target.id);
+        await speakAsync(reply, target.voice, target.id);
+      };
+
+      const summonAllNow = async (ceoMsg = "Sabko bulao") => {
+        stopVoice(); stopQueueRef.current = false;
+        const allHeads = ["ALEX", "NEON", "NOVA", "FINZO", "SOPHIA", "VISION", "LUCAS", "REX"];
+        const reply = "Ji Gautam Sir, sabhi department heads live meeting mein aa gaye hain!";
+        setMeeting(m => m ? { ...m, participants: allHeads, transcript: [...m.transcript, { time: "Now", speaker: "Gautam Sir", text: ceoMsg }, { time: "Now", speaker: "Arjun (MD)", text: reply }] } : null);
+        setMeetSpeaker("ALEX");
+        await speakAsync(reply, "hi-IN-MadhurNeural", "ALEX");
+      };
+
+      const focusEmployeeInMeeting = async (empId) => {
+        stopVoice(); stopQueueRef.current = false;
+        setMeetSpeaker(empId);
+        const emp = getEmp(empId);
+        const ack = "Haan Yes Sir, boliye!";
+        setMeeting(m => m ? { ...m, transcript: [...m.transcript, { time: "Now", speaker: emp.name, text: ack }] } : null);
+        await speakAsync(ack, emp.voice, empId);
+      };
+
+      const handleMeetingCommand = async (customText) => {
+        const msg = (customText ?? meetMsg).trim();
+        if (!msg || !meeting) return;
+        stopVoice(); stopQueueRef.current = false; setMeetMsg("");
+        const low = msg.toLowerCase();
+
+        if (/(list|लिस्ट|kitne|कितने|hire|हायर|salary|सैलरी|income|इनकम|directory)/.test(low)) {
+          setShowHrDir(true);
+        }
+        if (/(sab\s*ko|सब\s*को|sabhi|सभी|all)/.test(low) && /(bulao|बुलाओ|call|join|lao|लाओ)/.test(low)) {
+          await summonAllNow(msg); return;
+        }
+        if (/(bulao|बुलाओ|call |lao|लाओ|join)/.test(low)) {
+          const target = findEmployeeInText(msg);
+          if (target) { await summonEmployeeNow(target.id, msg); return; }
+        }
+        if (/(bahar|बाहर|bhejo|भेजो|hatao|हटाओ|remove)/.test(low)) {
+          const target = findEmployeeInText(msg);
+          if (target && meeting.participants.includes(target.id)) {
+            const reply = `Thik hai Gautam Sir, main apne desk par ja ${FEMALE_IDS.includes(target.id) ? "rahi" : "raha"} hoon.`;
+            setMeeting(m => ({ ...m, participants: m.participants.filter(p => p !== target.id), transcript: [...m.transcript, { time: "Now", speaker: "Gautam Sir", text: msg }, { time: "Now", speaker: target.name, text: reply }] }));
+            await speakAsync(reply, target.voice, target.id);
+            return;
+          }
+        }
+
+        setVoiceState("thinking");
+        const named = findEmployeeInText(msg);
+        const speakerId = named ? named.id : meetSpeaker;
+        if (named && !meeting.participants.includes(named.id)) setMeeting(m => ({ ...m, participants: [...m.participants, named.id] }));
+        if (named) setMeetSpeaker(named.id);
+
+        const res = await fetch(`${API}/api/meetings/speak`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ meeting_id: meeting.meeting_id, message: msg, next_employee_id: speakerId })
+        }).then(r => r.json());
+        setMeeting(m => ({ ...m, transcript: res.transcript }));
+        await speakAsync(res.reply, res.voice, res.speaker);
+      };
+
+      const toggleCamera = async () => {
+        if (camOn) { camStreamRef.current?.getTracks().forEach(t => t.stop()); camStreamRef.current = null; setCamOn(false); }
+        else {
+          try {
+            const s = await navigator.mediaDevices.getUserMedia({ video: true });
+            camStreamRef.current = s; setCamOn(true);
+            setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = s; }, 100);
+          } catch { alert("Camera permission nahi mili."); }
+        }
+      };
+
+      const sendChat = async (txt, withVoice = false) => {
+        const msg = (txt ?? input).trim();
+        if (!msg) return;
+        stopVoice(); stopQueueRef.current = false; setInput(""); setVoiceState("thinking");
+        setMessages(p => [...p, { sender: "owner", message: msg }]);
+        const res = await fetch(`${API}/api/chat`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ employee_id: selectedEmp, message: msg })
+        }).then(r => r.json());
+        setMessages(p => [...p, { sender: "employee", message: res.reply, provider: res.provider }]);
+        refresh();
+        if (withVoice) await speakAsync(res.reply, res.voice, selectedEmp); else setVoiceState("idle");
+      };
+
+      return (
+        <div className="flex h-screen bg-[#050814] text-slate-100">
+          {showAiMonitor && <AiKeyMonitorModal aiStatus={aiStatus} onClose={() => setShowAiMonitor(false)} onUpdated={setAiStatus} />}
+
+          {/* HR EMPLOYEE DIRECTORY MODAL */}
+          {showHrDir && (
+            <HrDirectoryProModal
+              employees={employees}
+              onClose={() => setShowHrDir(false)}
+              onRefresh={refresh}
+              onOpenChat={(id) => { setSelectedEmp(id); setTab("chat"); }}
+            />
+          )}
+
+          {/* AUDIO MIXER MODAL */}
+          {showMixer && (
+            <AudioControllerModal
+              onClose={() => setShowMixer(false)}
+              employees={employees}
+              meeting={meeting}
+              getEmp={getEmp}
+              masterVolume={masterVolume}
+              setMasterVolume={setMasterVolume}
+              mutedAll={mutedAll}
+              setMutedAll={setMutedAll}
+              ceoMicMuted={ceoMicMuted}
+              setCeoMicMuted={setCeoMicMuted}
+              mutedEmps={mutedEmps}
+              toggleMuteEmp={toggleMuteEmp}
+              empVolumes={empVolumes}
+              setEmpVolumes={setEmpVolumes}
+              stopVoice={stopVoice}
+            />
+          )}
+
+          {/* Sidebar */}
+          <aside className={`${navOpen ? "w-56" : "w-16"} bg-[#0a0f1f] border-r border-slate-800 flex flex-col transition-all duration-200 shrink-0`}>
+            <div className="p-3 border-b border-slate-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-red-600 flex items-center justify-center font-black text-lg border-2 border-white/80 shrink-0">G</div>
+                {navOpen && (
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs text-white truncate">GAUTAM AI CORP</div>
+                    <div className="text-[10px] text-red-400 font-semibold">VIRTUAL HQ</div>
+                  </div>
+                )}
+              </div>
+              {navOpen && (
+                <button onClick={() => setNavOpen(false)} className="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 font-bold" title="Compact Sidebar">«</button>
+              )}
+            </div>
+            {!navOpen && (
+              <button onClick={() => setNavOpen(true)} className="mx-auto mt-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-600 text-xs font-bold" title="Expand Sidebar">»</button>
+            )}
+            <nav className="p-2 space-y-1 text-xs font-medium">
+              {[
+                ["meeting", "📹", "Video Boardroom"],
+                ["office3d","🧊", "3D Command HQ"],
+                ["office",  "🏢", "Live Virtual Office"],
+                ["files",   "📁", "Workspace Files"],
+                ["chat",    "💬", "Cabin Chat"],
+                ["settings","⚙️", "API & Budget"]
+              ].map(([k, ic, lbl]) => (
+                <button key={k} onClick={() => setTab(k)} title={lbl}
+                  className={`w-full flex items-center ${navOpen ? "gap-2.5 px-3" : "justify-center px-1"} py-2.5 rounded-xl transition ${tab===k ? "bg-red-600 text-white shadow shadow-red-600/30" : "hover:bg-slate-800 text-slate-300"}`}>
+                  <span>{ic}</span>
+                  {navOpen && <span className="truncate">{lbl}</span>}
+                </button>
+              ))}
+            </nav>
+            <div className="p-2 mt-auto border-t border-slate-800 space-y-1.5">
+              <button onClick={() => setShowHrDir(true)} title="HR Employee List (19)" className="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold">
+                {navOpen ? `👥 HR List (${employees.length})` : "👥"}
+              </button>
+              <button onClick={() => setShowMixer(true)} title="Audio & Mic Mixer" className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">
+                {navOpen ? "🎛️ Audio & Mic Mixer" : "🎛️"}
+              </button>
+              <a href="/control" title="PC & Automation" className="block text-center w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">
+                {navOpen ? "💻 PC & Automation" : "💻"}
+              </a>
+              <button onClick={stopVoice} title="Stop Voice" className="w-full py-2 rounded-xl bg-red-600/20 border border-red-500/40 text-red-400 hover:bg-red-600 hover:text-white text-xs font-bold">
+                {navOpen ? "⏹ STOP VOICE" : "⏹"}
+              </button>
+            </div>
+          </aside>
+
+          {/* Main Area */}
+          <main className="flex-1 flex flex-col overflow-hidden">
+            <header className="h-13 px-4 py-2 border-b border-slate-800 bg-[#0a0f1f] flex items-center justify-between gap-2 text-xs shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-2.5 py-1 rounded-full bg-red-600/20 text-red-400 border border-red-500/30 font-bold truncate">CEO: Gautam Kumar Pandit</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${serverOnline ? "bg-emerald-600/20 text-emerald-400" : "bg-red-600/20 text-red-400"}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${serverOnline ? "bg-emerald-400" : "bg-red-400"}`}></span>
+                  {serverOnline ? "Online" : "Offline"}
+                </span>
+                {meeting && <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 font-mono text-[11px]">⏱ {fmtTime(meetSeconds)}</span>}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {voiceState === "listening" && liveHeard && <span className="text-amber-400 font-bold truncate max-w-[160px] hidden lg:inline">"{liveHeard}"</span>}
+                                <button
+                  onClick={() => setShowAiMonitor(true)}
+                  className="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 border border-cyan-500/40 hover:bg-cyan-600/40 text-cyan-200 text-[11px] font-bold flex items-center gap-1.5 max-w-[260px]"
+                  title="Click to switch or test API key"
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                  <span className="truncate uppercase">{aiStatus?.last_used?.provider || aiStatus?.primary_provider || "SENSENOVA"}</span>
+                  <span className="text-amber-300 font-mono text-[10px] hidden xl:inline">{aiStatus?.last_used?.key_mask || ""}</span>
+                </button>
+                <button
+                  onClick={handleGlobalRefresh}
+                  className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold"
+                  title="Refresh entire dashboard, active chat & live office"
+                >{globalRefreshing ? "Refreshing..." : "↻ Refresh"}</button>
+                <button
+                  onClick={() => { setMutedAll(m => !m); stopVoice(); }}
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold ${mutedAll ? "bg-red-600 text-white" : "bg-slate-800 hover:bg-slate-700 text-slate-200"}`}
+                  title="Mute / Unmute all AI voices"
+                >{mutedAll ? "🔇 Muted" : "🔊 Audio"}</button>
+                <button
+                  onClick={toggleFullscreen}
+                  className="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold"
+                  title="Toggle Fullscreen"
+                >⛶</button>
+                <button
+                  onClick={() => setTab("settings")}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-[11px]"
+                  title="Open API & Budget"
+                >Spend: <b className="text-emerald-400">₹{overview?.budget?.spent_inr ?? 0}</b> / ₹{overview?.budget?.limit_inr ?? 1000}</button>
+              </div>
+            </header>
+
+            {tab === "meeting" && (
+              <BoardroomProView
+                employees={employees}
+                getEmp={getEmp}
+                meeting={meeting}
+                setMeeting={setMeeting}
+                meetSeconds={meetSeconds}
+                fmtTime={fmtTime}
+                mutedAll={mutedAll}
+                setMutedAll={setMutedAll}
+                mutedEmps={mutedEmps}
+                toggleMuteEmp={toggleMuteEmp}
+                ceoMicMuted={ceoMicMuted}
+                setCeoMicMuted={setCeoMicMuted}
+                masterVolume={masterVolume}
+                empVolumes={empVolumes}
+                setShowMixer={setShowMixer}
+                setShowHrDir={setShowHrDir}
+                refresh={refresh}
+              />
+            )}
+
+            {tab === "office3d" && <iframe key={reloadSignal} src="/office3d" className="w-full h-full border-0" />}
+            {tab === "office" && <iframe key={reloadSignal} src="/office" allow="microphone; camera" className="w-full h-full border-0" />}
+
+            {tab === "files" && (
+              <WorkspaceFilesProView
+                employees={employees}
+                onChatWithEmployee={(id) => { setSelectedEmp(id); setTab("chat"); }}
+                reloadSignal={reloadSignal}
+              />
+            )}
+
+            {tab === "chat" && (
+              <CabinChatView
+                employees={employees}
+                selectedEmp={selectedEmp}
+                setSelectedEmp={setSelectedEmp}
+                getEmp={getEmp}
+                speakAsync={speakAsync}
+                stopVoice={stopVoice}
+                startListening={startListening}
+                finishAndSendSpeech={finishAndSendSpeech}
+                voiceState={voiceState}
+                activeTalker={activeTalker}
+                liveHeard={liveHeard}
+                micError={micError}
+                ceoMicMuted={ceoMicMuted}
+                refresh={refresh}
+              />
+            )}
+
+            {tab === "settings" && (
+              <ApiBudgetView overview={overview} refresh={refresh} />
+            )}
+          </main>
+        </div>
+      );
+    }
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

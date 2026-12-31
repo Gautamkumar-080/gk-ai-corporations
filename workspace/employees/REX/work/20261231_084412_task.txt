@@ -1,0 +1,10 @@
+EMPLOYEE: Karan (करण) (Sales Manager)
+DATE: 31-Dec-2026 08:44 AM
+TASK: वेब और ऐप डेवलपमेंट क्लाइंट्स के लिए शॉर्ट व्हाट्सऐप पिच ड्राफ्ट करो
+============================================================
+
+Sir, web aur app development ke liye WhatsApp pitch seedhi aur dumdaar honi chahiye jo client ka dhyan turant kheenche. 
+
+Aap yeh bhej sakte hain: "Hi [Name], humne kai businesses ke liye high-converting websites aur apps banaye hain jo sales badhane mein madad karte hain. Kya aapke paas 5 minute ka waqt hoga yeh discuss karne ke liye ki hum aapke project ko kaise scale kar sakte hain?" 
+
+Isse client ko direct value dikhegi aur wo reply karne ka sochega, bina lamba message padhe.

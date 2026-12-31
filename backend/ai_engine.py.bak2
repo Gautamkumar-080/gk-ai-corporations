@@ -1,0 +1,214 @@
+﻿# -*- coding: utf-8 -*-
+import os, asyncio, platform, psutil, keyring, httpx
+from datetime import datetime
+from database import get_conn
+
+SERVICE_NAME = "GautamAICorporation"
+_GEMINI_CLIENTS = {}
+_FAST_TARGET = None  # tuple: (api_version, model_name)
+_DISCOVERED_MODELS = {}
+
+def get_hardware_info():
+    vm = psutil.virtual_memory()
+    return {
+        "os": f"{platform.system()} {platform.release()}",
+        "cpu_cores": psutil.cpu_count(logical=True),
+        "cpu_percent": psutil.cpu_percent(interval=0.05),
+        "ram_total_gb": round(vm.total / (1024**3), 2),
+        "ram_used_percent": vm.percent
+    }
+
+def save_api_key(provider: str, key: str):
+    global _FAST_TARGET
+    keyring.set_password(SERVICE_NAME, f"{provider}_api_key", key.strip())
+    if provider == "gemini":
+        _GEMINI_CLIENTS.clear()
+        _DISCOVERED_MODELS.clear()
+        _FAST_TARGET = None
+
+def get_api_key(provider: str):
+    return keyring.get_password(SERVICE_NAME, f"{provider}_api_key") or os.getenv(f"{provider.upper()}_API_KEY")
+
+def get_budget_status():
+    month = datetime.now().strftime("%Y-%m")
+    conn = get_conn()
+    spent = float(conn.execute("SELECT COALESCE(SUM(cost_inr), 0) as s FROM usage_logs WHERE month=?", (month,)).fetchone()["s"])
+    limit = float(conn.execute("SELECT value FROM settings WHERE key='monthly_budget_inr'").fetchone()["value"])
+    conn.close()
+    pct = round((spent / limit) * 100, 1) if limit > 0 else 100
+    alert = "LIMIT_REACHED" if pct >= 100 else "90%_ALERT" if pct >= 90 else "75%_ALERT" if pct >= 75 else "50%_ALERT" if pct >= 50 else None
+    return {"month": month, "spent_inr": round(spent, 4), "limit_inr": limit, "percent": pct, "alert": alert}
+
+def log_usage(emp_id: str, provider: str, model: str, tokens: int, cost_inr: float):
+    conn = get_conn()
+    conn.execute(
+        "INSERT INTO usage_logs (employee_id, provider, model, tokens, cost_inr, month, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (emp_id, provider, model, tokens, cost_inr, datetime.now().strftime("%Y-%m"), datetime.now().isoformat())
+    )
+    conn.commit()
+    conn.close()
+
+async def call_ollama(messages, model="llama3.2"):
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        r = await client.post("http://127.0.0.1:11434/api/chat", json={"model": model, "messages": messages, "stream": False})
+        r.raise_for_status()
+        return r.json()["message"]["content"], "ollama", model, 0.0
+
+def _get_genai_client(api_key: str, api_ver: str = "default"):
+    from google import genai
+    ck = (api_key, api_ver)
+    client = _GEMINI_CLIENTS.get(ck)
+    if client is None:
+        if api_ver == "default":
+            client = genai.Client(api_key=api_key)
+        else:
+            client = genai.Client(api_key=api_key, http_options={"api_version": api_ver})
+        _GEMINI_CLIENTS[ck] = client
+    return client
+
+def _discover_models_sync(api_key: str, api_ver: str):
+    ck = (api_key, api_ver)
+    if ck in _DISCOVERED_MODELS:
+        return _DISCOVERED_MODELS[ck]
+    found = []
+    try:
+        client = _get_genai_client(api_key, api_ver)
+        for m in client.models.list():
+            name = getattr(m, "name", "") or ""
+            short = name.replace("models/", "")
+            methods = getattr(m, "supported_actions", None) or getattr(m, "supported_generation_methods", None) or []
+            if "gemini" in short.lower() and "embedding" not in short.lower() and "imagen" not in short.lower():
+                if not methods or any("generate" in str(a).lower() for a in methods):
+                    found.append(short)
+    except Exception:
+        pass
+    # Prefer fast flash models first
+    preferred = [
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-001",
+        "gemini-1.5-flash",
+        "gemini-1.5-flash-8b"
+    ]
+    ordered = [m for m in preferred if m in found] + [m for m in found if "flash" in m and m not in preferred]
+    if not ordered:
+        ordered = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-1.5-flash"]
+    _DISCOVERED_MODELS[ck] = ordered[:6]
+    return _DISCOVERED_MODELS[ck]
+
+def _gemini_sync_call(api_key: str, api_ver: str, model_name: str, prompt: str, max_tokens: int = 320):
+    client = _get_genai_client(api_key, api_ver)
+    try:
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config={"max_output_tokens": max_tokens, "temperature": 0.7}
+        )
+    except TypeError:
+        resp = client.models.generate_content(model=model_name, contents=prompt)
+    return resp.text or ""
+
+async def call_gemini(messages, api_key, max_tokens: int = 320):
+    global _FAST_TARGET
+    prompt = "\n".join([f"{m['role'].upper()}: {m['content']}" for m in messages])
+
+    candidates = []
+    if _FAST_TARGET:
+        candidates.append(_FAST_TARGET)
+
+    for ver in ("default", "v1beta"):
+        mods = await asyncio.to_thread(_discover_models_sync, api_key, ver)
+        for mod in mods:
+            pair = (ver, mod)
+            if pair not in candidates:
+                candidates.append(pair)
+
+    last_err = None
+    for ver, mod in candidates[:8]:
+        try:
+            text = await asyncio.wait_for(
+                asyncio.to_thread(_gemini_sync_call, api_key, ver, mod, prompt, max_tokens),
+                timeout=12.0
+            )
+            if text and text.strip():
+                _FAST_TARGET = (ver, mod)
+                tokens = max(1, len(prompt.split()) + len(text.split()))
+                return text.strip(), "gemini", mod, round((tokens / 1000) * 0.03, 4)
+        except Exception as e:
+            last_err = e
+            if _FAST_TARGET == (ver, mod):
+                _FAST_TARGET = None
+            err_s = str(e)
+            if "404" in err_s or "NOT_FOUND" in err_s:
+                continue
+            if "503" in err_s or "UNAVAILABLE" in err_s:
+                await asyncio.sleep(0.2)
+                continue
+            continue
+    raise RuntimeError(str(last_err))
+
+async def call_openai_http(messages, api_key, max_tokens: int = 320):
+    async with httpx.AsyncClient(timeout=16.0) as client:
+        r = await client.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": "gpt-4o-mini", "messages": messages, "max_tokens": max_tokens}
+        )
+        r.raise_for_status()
+        data = r.json()
+        text = data["choices"][0]["message"]["content"]
+        tokens = data.get("usage", {}).get("total_tokens", 280)
+        return text.strip(), "openai", "gpt-4o-mini", round((tokens / 1000) * 0.05, 4)
+
+async def generate_agent_reply(emp_id: str, system_prompt: str, history: list, user_msg: str, voice_mode: bool = False):
+    budget = get_budget_status()
+    conn = get_conn()
+    mode = conn.execute("SELECT value FROM settings WHERE key='routing_mode'").fetchone()["value"]
+    ollama_model = conn.execute("SELECT value FROM settings WHERE key='ollama_model'").fetchone()["value"]
+    conn.close()
+
+    allow_paid = (budget["spent_inr"] < budget["limit_inr"]) and (mode != "Local Only")
+    if voice_mode:
+        style_rule = (
+            "\n\nLIVE HUMAN VOICE CALL RULE: Aap abhi Gautam Sir ke saath live phone call par baat kar rahe ho. "
+            "Bilkul asli Indian human teammate ki tarah warm, natural Hinglish mein bolo. "
+            "Sirf 1 ya 2 chhoti natural lines bolo (max 35 words). "
+            "Koi bhi bullet point, asterisk (*), hash (#), emoji ya list bilkul mat use karna."
+        )
+        max_tok = 130
+    else:
+        style_rule = "\n\nRULE: Seedha, helpful aur natural Hinglish reply do (2-4 lines). Fake link ya 'wait karo' jaisa bahana mat banana."
+        max_tok = 340
+
+    messages = [{"role": "system", "content": system_prompt + style_rule}] + history[-4:] + [{"role": "user", "content": user_msg}]
+
+    if mode == "Local Only": order = ["ollama"]
+    elif mode == "Cloud Only" and allow_paid: order = ["gemini", "openai"]
+    elif mode == "High Quality" and allow_paid: order = ["gemini", "openai", "ollama"]
+    else: order = ["gemini", "ollama", "openai"] if allow_paid else ["ollama"]
+
+    errs = []
+    for p in order:
+        try:
+            if p == "gemini" and allow_paid:
+                k = get_api_key("gemini")
+                if not k: continue
+                text, prov, mod, cost = await call_gemini(messages, k, max_tokens=max_tok)
+                log_usage(emp_id, prov, mod, len(text.split()), cost)
+                return text, prov, cost
+            elif p == "openai" and allow_paid:
+                k = get_api_key("openai")
+                if not k: continue
+                text, prov, mod, cost = await call_openai_http(messages, k, max_tokens=max_tok)
+                log_usage(emp_id, prov, mod, len(text.split()), cost)
+                return text, prov, cost
+            elif p == "ollama":
+                text, prov, mod, cost = await call_ollama(messages, ollama_model)
+                log_usage(emp_id, prov, mod, len(text.split()), 0.0)
+                return text, prov, cost
+        except Exception as e:
+            errs.append(f"{p}: {str(e)}")
+
+    return f"Gautam Sir, AI API mein temporary dikkat aa rahi hai ({'; '.join(errs)[:130]}). API & Budget tab mein key check karein.", "offline", 0.0

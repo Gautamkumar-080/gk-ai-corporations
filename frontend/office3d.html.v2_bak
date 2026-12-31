@@ -1,0 +1,650 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Command HQ — Gautam AI Corp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 99px; }
+    canvas { display: block; outline: none; }
+  </style>
+</head>
+<body class="bg-[#040712] text-slate-100 font-sans overflow-hidden select-none">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    const API = window.location.origin.startsWith("http") ? window.location.origin : "http://127.0.0.1:8000";
+
+    const DESK_AGENTS = [
+      { id: "ALEX",   name: "Arjun (अर्जुन)",   role: "Managing Director",  color: 0xef4444, hex: "#ef4444", metric: "HQ Sync · 98%",  grade: "A · 94" },
+      { id: "VISION", name: "Aryan (आर्यन)",    role: "YouTube Manager",    color: 0xf97316, hex: "#f97316", metric: "4x Views Plan",  grade: "A · 92" },
+      { id: "NOVA",   name: "Neha (नेहा)",      role: "Marketing Manager",  color: 0xa855f7, hex: "#a855f7", metric: "10x Saves Hook", grade: "A- · 89" },
+      { id: "NEON",   name: "Aditya (आदित्य)",  role: "Tech Lead",          color: 0x3b82f6, hex: "#3b82f6", metric: "0 API Errors",   grade: "A · 93" },
+      { id: "FINZO",  name: "Amit (अमित)",      role: "Finance Manager",    color: 0x10b981, hex: "#10b981", metric: "Budget Guard",   grade: "A- · 88" },
+      { id: "SOPHIA", name: "Priya (प्रिया)",   role: "HR & Operations",    color: 0xec4899, hex: "#ec4899", metric: "19 Agents Live", grade: "A · 90" }
+    ];
+
+    function ThreeOfficeCanvas({ selectedId, onSelectAgent, tourActive, stateData }) {
+      const mountRef = useRef(null);
+      const targetCamRef = useRef({ pos: [0, 7.2, 11.5], look: [0, 1.0, 0] });
+      const dragRef = useRef({ down: false, x: 0, angle: 0 });
+      const agentsPosRef = useRef([]);
+
+      useEffect(() => {
+        const idx = DESK_AGENTS.findIndex(a => a.id === selectedId);
+        if (idx >= 0 && agentsPosRef.current[idx]) {
+          const ap = agentsPosRef.current[idx];
+          const nx = ap.x * 1.45;
+          const nz = ap.z * 1.45;
+          targetCamRef.current = {
+            pos: [nx, 3.0, nz],
+            look: [ap.x * 0.65, 1.35, ap.z * 0.65]
+          };
+        } else {
+          targetCamRef.current = { pos: [0, 7.2, 11.5], look: [0, 1.0, 0] };
+        }
+      }, [selectedId]);
+
+      useEffect(() => {
+        const container = mountRef.current;
+        if (!container || !window.THREE) return;
+        const THREE = window.THREE;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x040712);
+        scene.fog = new THREE.FogExp2(0x040712, 0.032);
+
+        const camera = new THREE.PerspectiveCamera(46, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 7.2, 11.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.innerHTML = "";
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        scene.add(new THREE.AmbientLight(0x94a3b8, 0.7));
+        const keyLight = new THREE.PointLight(0x38bdf8, 1.8, 30);
+        keyLight.position.set(0, 8, 2);
+        scene.add(keyLight);
+        const warmLight = new THREE.PointLight(0xef4444, 0.9, 24);
+        warmLight.position.set(-7, 5, -5);
+        scene.add(warmLight);
+        const purpleLight = new THREE.PointLight(0xa855f7, 0.9, 24);
+        purpleLight.position.set(7, 5, -5);
+        scene.add(purpleLight);
+
+        // Floor Grid + Dark Studio Floor
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(40, 40),
+          new THREE.MeshStandardMaterial({ color: 0x070c1a, roughness: 0.75, metalness: 0.25 })
+        );
+        floor.rotation.x = -Math.PI / 2;
+        scene.add(floor);
+        const grid = new THREE.GridHelper(32, 32, 0x1e293b, 0x0f172a);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        // Central Roundtable
+        const tableTop = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.2, 3.2, 0.18, 48),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.65 })
+        );
+        tableTop.position.y = 1.05;
+        scene.add(tableTop);
+
+        const tableRing = new THREE.Mesh(
+          new THREE.TorusGeometry(3.22, 0.04, 16, 64),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        tableRing.rotation.x = Math.PI / 2;
+        tableRing.position.y = 1.08;
+        scene.add(tableRing);
+
+        const tableBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.9, 1.35, 1.0, 24),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
+        );
+        tableBase.position.y = 0.5;
+        scene.add(tableBase);
+
+        // Center Hologram Core on Table
+        const holoRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.7, 0.03, 12, 32),
+          new THREE.MeshBasicMaterial({ color: 0x10b981 })
+        );
+        holoRing.rotation.x = Math.PI / 2;
+        holoRing.position.y = 1.28;
+        scene.add(holoRing);
+
+        // 3 Big Wall Screens Behind the Roundtable
+        const makeScreenTexture = (title, bigVal, sub, accent) => {
+          const c = document.createElement("canvas");
+          c.width = 512; c.height = 256;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#070d1f"; ctx.fillRect(0, 0, 512, 256);
+          ctx.strokeStyle = accent; ctx.lineWidth = 6; ctx.strokeRect(6, 6, 500, 244);
+          ctx.fillStyle = accent; ctx.font = "bold 24px sans-serif"; ctx.fillText(title, 28, 52);
+          ctx.fillStyle = "#ffffff"; ctx.font = "bold 64px sans-serif"; ctx.fillText(bigVal, 28, 145);
+          ctx.fillStyle = "#94a3b8"; ctx.font = "22px sans-serif"; ctx.fillText(sub, 28, 205);
+          return new THREE.CanvasTexture(c);
+        };
+
+        const screenSpecs = [
+          { x: -5.2, z: -6.8, ry: 0.25, t: "AUDIT LAB GRADE", v: `${stateData?.audit_grade || "B"} · ${stateData?.audit_score || 77}/100`, s: "YouTube · Insta · WhatsApp", c: "#10b981" },
+          { x: 0,    z: -7.5, ry: 0,    t: "GAUTAM AI CORP HQ", v: "6 DESKS LIVE", s: "AUTO-SEND: LOCKED OFF", c: "#38bdf8" },
+          { x: 5.2,  z: -6.8, ry: -0.25, t: "APPROVALS QUEUE", v: `${stateData?.pending_count ?? 3} PENDING`, s: "Drafts Ready for CEO Review", c: "#f59e0b" }
+        ];
+        screenSpecs.forEach(sc => {
+          const mesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(4.4, 2.2),
+            new THREE.MeshBasicMaterial({ map: makeScreenTexture(sc.t, sc.v, sc.s, sc.c) })
+          );
+          mesh.position.set(sc.x, 3.6, sc.z);
+          mesh.rotation.y = sc.ry;
+          scene.add(mesh);
+        });
+
+        // Agents Sitting Around the Roundtable + Glowing Laptops
+        const clickables = [];
+        const agentMeshes = [];
+        agentsPosRef.current = [];
+
+        DESK_AGENTS.forEach((ag, i) => {
+          const angle = (i / DESK_AGENTS.length) * Math.PI * 2 + Math.PI / 6;
+          const rSeat = 4.15;
+          const rLap = 2.45;
+          const sx = Math.cos(angle) * rSeat;
+          const sz = Math.sin(angle) * rSeat;
+          agentsPosRef.current.push({ x: sx, z: sz, angle });
+
+          const group = new THREE.Group();
+          group.position.set(sx, 0, sz);
+          group.lookAt(0, 0, 0);
+
+          // Chair
+          const chair = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 1.25, 0.2),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b })
+          );
+          chair.position.set(0, 1.2, -0.45);
+          group.add(chair);
+
+          // Torso
+          const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.36, 0.44, 1.0, 16),
+            new THREE.MeshStandardMaterial({ color: ag.color, roughness: 0.45 })
+          );
+          body.position.set(0, 1.35, 0);
+          body.userData = { agentId: ag.id };
+          group.add(body);
+          clickables.push(body);
+
+          // Head
+          const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 20, 20),
+            new THREE.MeshStandardMaterial({ color: 0xe6b18a, roughness: 0.6 })
+          );
+          head.position.set(0, 2.1, 0);
+          head.userData = { agentId: ag.id };
+          group.add(head);
+          clickables.push(head);
+
+          // Glowing Status Halo above head
+          const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.36, 0.025, 10, 24),
+            new THREE.MeshBasicMaterial({ color: ag.color })
+          );
+          halo.rotation.x = Math.PI / 2;
+          halo.position.set(0, 2.55, 0);
+          group.add(halo);
+
+          scene.add(group);
+          agentMeshes.push({ group, halo, phase: i * 1.1 });
+
+          // Laptop on Roundtable in front of agent
+          const lapGroup = new THREE.Group();
+          lapGroup.position.set(Math.cos(angle) * rLap, 1.16, Math.sin(angle) * rLap);
+          lapGroup.lookAt(0, 1.16, 0);
+
+          const lapBase = new THREE.Mesh(
+            new THREE.BoxGeometry(0.85, 0.05, 0.58),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 })
+          );
+          lapGroup.add(lapBase);
+
+          const lapScreen = new THREE.Mesh(
+            new THREE.BoxGeometry(0.82, 0.54, 0.04),
+            new THREE.MeshBasicMaterial({ color: ag.color })
+          );
+          lapScreen.position.set(0, 0.28, 0.26);
+          lapScreen.rotation.x = -0.25;
+          lapScreen.userData = { agentId: ag.id };
+          lapGroup.add(lapScreen);
+          clickables.push(lapScreen);
+
+          scene.add(lapGroup);
+        });
+
+        // Raycaster for clicking any agent or laptop
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        const onPointerDown = (e) => {
+          dragRef.current.down = true;
+          dragRef.current.x = e.clientX;
+          dragRef.current.moved = false;
+        };
+        const onPointerMove = (e) => {
+          if (!dragRef.current.down) return;
+          const dx = e.clientX - dragRef.current.x;
+          if (Math.abs(dx) > 4) dragRef.current.moved = true;
+          dragRef.current.x = e.clientX;
+          if (!selectedId) {
+            dragRef.current.angle += dx * 0.006;
+            const r = 11.5;
+            targetCamRef.current.pos = [Math.sin(dragRef.current.angle) * r, 7.2, Math.cos(dragRef.current.angle) * r];
+          }
+        };
+        const onPointerUp = (e) => {
+          const wasMoved = dragRef.current.moved;
+          dragRef.current.down = false;
+          if (wasMoved) return;
+          const rect = renderer.domElement.getBoundingClientRect();
+          mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouse, camera);
+          const hits = raycaster.intersectObjects(clickables, false);
+          if (hits.length > 0 && hits[0].object.userData?.agentId) {
+            onSelectAgent(hits[0].object.userData.agentId);
+          }
+        };
+
+        renderer.domElement.addEventListener("pointerdown", onPointerDown);
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", onPointerUp);
+
+        const onResize = () => {
+          if (!container) return;
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+        };
+        window.addEventListener("resize", onResize);
+
+        const lookCurrent = new THREE.Vector3(0, 1.0, 0);
+        let rafId = 0;
+        const clock = new THREE.Clock();
+
+        const animate = () => {
+          rafId = requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          holoRing.rotation.z = t * 0.8;
+          agentMeshes.forEach(a => {
+            a.halo.position.y = 2.55 + Math.sin(t * 2.4 + a.phase) * 0.06;
+          });
+
+          const tp = targetCamRef.current.pos;
+          const tl = targetCamRef.current.look;
+          camera.position.lerp(new THREE.Vector3(tp[0], tp[1], tp[2]), 0.07);
+          lookCurrent.lerp(new THREE.Vector3(tl[0], tl[1], tl[2]), 0.08);
+          camera.lookAt(lookCurrent);
+          renderer.render(scene, camera);
+        };
+        animate();
+
+        return () => {
+          cancelAnimationFrame(rafId);
+          window.removeEventListener("resize", onResize);
+          window.removeEventListener("pointermove", onPointerMove);
+          window.removeEventListener("pointerup", onPointerUp);
+          renderer.dispose();
+        };
+      }, [stateData?.audit_score, stateData?.pending_count]);
+
+      return <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />;
+    }
+
+    function CommandHQApp() {
+      const [tab, setTab] = useState("office3d"); // office3d | audit | campaigns | approvals | team
+      const [data, setData] = useState({
+        auto_send_locked: true, audit_score: 77, audit_grade: "B",
+        pending_count: 0, approved_count: 0, approvals: [], audits: [], campaigns: [], employees: []
+      });
+      const [selectedAgent, setSelectedAgent] = useState(null);
+      const [tourActive, setTourActive] = useState(false);
+      const [running, setRunning] = useState(false);
+      const [topic, setTopic] = useState("YouTube DJ Remix & Instagram Reels Viral Growth");
+      const [newCamp, setNewCamp] = useState({ name: "", platform: "YouTube", owner: "Aryan (YouTube Manager)", goal: "" });
+      const [toast, setToast] = useState("");
+
+      const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 2400); };
+
+      const loadState = async () => {
+        try {
+          const r = await fetch(`${API}/api/hq/state`).then(x => x.json());
+          setData(r);
+        } catch {}
+      };
+
+      useEffect(() => { loadState(); }, []);
+
+      // Camera Tour Mode
+      useEffect(() => {
+        if (!tourActive) return;
+        let idx = 0;
+        setSelectedAgent(DESK_AGENTS[0].id);
+        const iv = setInterval(() => {
+          idx = (idx + 1) % DESK_AGENTS.length;
+          setSelectedAgent(DESK_AGENTS[idx].id);
+        }, 3200);
+        return () => clearInterval(iv);
+      }, [tourActive]);
+
+      const runAgents = async (agentId = "ALL") => {
+        setRunning(true);
+        flash(agentId === "ALL" ? "सभी एजेंट्स नए ड्राफ्ट बना रहे हैं..." : "एजेंट ड्राफ्ट बना रहा है...");
+        try {
+          const r = await fetch(`${API}/api/hq/run-all`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ agent_id: agentId, topic })
+          }).then(x => x.json());
+          setData(r);
+          flash(`तैयार! ${r.created || 1} नए ड्राफ्ट Approvals में जुड़ गए (AUTO-SEND OFF)`);
+        } catch {
+          flash("Run करने में दिक्कत आई");
+        }
+        setRunning(false);
+      };
+
+      const actApproval = async (id, status) => {
+        const r = await fetch(`${API}/api/hq/approvals/${id}/action`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status })
+        }).then(x => x.json());
+        setData(r);
+        flash(`Status updated: ${status}`);
+      };
+
+      const toggleAudit = async (id) => {
+        const r = await fetch(`${API}/api/hq/audits/${id}/toggle`, { method: "POST" }).then(x => x.json());
+        setData(r);
+        flash("Audit score updated!");
+      };
+
+      const addCampaign = async () => {
+        if (!newCamp.name.trim()) return;
+        const r = await fetch(`${API}/api/hq/campaigns/add`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newCamp)
+        }).then(x => x.json());
+        setData(r);
+        setNewCamp({ name: "", platform: "YouTube", owner: "Aryan (YouTube Manager)", goal: "" });
+        flash("New campaign added!");
+      };
+
+      const activeDesk = DESK_AGENTS.find(a => a.id === selectedAgent);
+      const agentDrafts = activeDesk ? data.approvals.filter(x => x.agent_id === activeDesk.id) : [];
+
+      return (
+        <div className="h-screen flex flex-col bg-[#040712] text-slate-100 overflow-hidden relative">
+          {toast && (
+            <div className="fixed top-14 right-5 z-50 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-xl">{toast}</div>
+          )}
+
+          {/* TOP COMMAND BAR */}
+          <header className="px-4 py-2.5 bg-[#080d1e] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                ["office3d",  "3D Office"],
+                ["audit",     `Audit Lab (${data.audit_grade} · ${data.audit_score})`],
+                ["campaigns", `Campaigns (${data.campaigns.length})`],
+                ["approvals", `Approvals (${data.pending_count})`],
+                ["team",      "Team"]
+              ].map(([k, lbl]) => (
+                <button key={k} onClick={() => setTab(k)}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition ${tab === k ? "bg-red-600 text-white shadow shadow-red-600/30" : "bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-600"}`}>
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold">
+                AUTO-SEND: LOCKED OFF
+              </span>
+              {tab === "office3d" && (
+                <>
+                  <button onClick={() => setTourActive(t => !t)}
+                    className={`px-3 py-1.5 rounded-xl font-bold ${tourActive ? "bg-amber-500 text-black" : "bg-slate-800 hover:bg-slate-700 text-slate-200"}`}>
+                    {tourActive ? "Stop Tour" : "Tour"}
+                  </button>
+                  {selectedAgent && (
+                    <button onClick={() => { setTourActive(false); setSelectedAgent(null); }}
+                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 font-bold">
+                      Reset View
+                    </button>
+                  )}
+                </>
+              )}
+              <button disabled={running} onClick={() => runAgents("ALL")}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold disabled:opacity-50">
+                {running ? "Running..." : "Run All"}
+              </button>
+              <button onClick={loadState} className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">↻</button>
+            </div>
+          </header>
+
+          {/* TAB 1: 3D INTERACTIVE OFFICE */}
+          {tab === "office3d" && (
+            <div className="flex-1 relative overflow-hidden">
+              <ThreeOfficeCanvas
+                selectedId={selectedAgent}
+                onSelectAgent={(id) => { setTourActive(false); setSelectedAgent(id); }}
+                tourActive={tourActive}
+                stateData={data}
+              />
+
+              {/* Bottom Agent Dock */}
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-[#080d1e]/90 backdrop-blur-md border border-slate-700/80 px-3 py-2 rounded-2xl shadow-2xl max-w-[95vw] overflow-x-auto">
+                {DESK_AGENTS.map(a => (
+                  <button key={a.id}
+                    onClick={() => { setTourActive(false); setSelectedAgent(selectedAgent === a.id ? null : a.id); }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 flex items-center gap-2 border transition ${selectedAgent === a.id ? "bg-slate-800 border-white text-white" : "bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600"}`}>
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: a.hex }}></span>
+                    <span>{a.name.split(" ")[0]}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Zoomed Laptop Screen Inspector Overlay */}
+              {activeDesk && (
+                <div className="absolute top-4 right-4 z-20 w-80 max-w-[92vw] bg-[#0a1024]/95 backdrop-blur-md border border-indigo-500/50 rounded-2xl p-4 shadow-2xl space-y-3">
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <div className="font-bold text-sm text-white">{activeDesk.name}</div>
+                      <div className="text-[11px] text-slate-400">{activeDesk.role}</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-600/20 text-emerald-400 text-[10px] font-bold">{activeDesk.grade}</span>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-[#040712] border border-slate-800 text-xs space-y-1">
+                    <div className="text-[10px] text-indigo-400 font-bold uppercase">Live Laptop Screen</div>
+                    <div className="font-semibold text-white">{activeDesk.metric}</div>
+                    <div className="text-[11px] text-slate-300 leading-relaxed max-h-28 overflow-y-auto select-text">
+                      {agentDrafts[0] ? agentDrafts[0].draft_text : "इस एजेंट के लिए नया ड्राफ्ट बनाने हेतु नीचे Run Agent दबाएं।"}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button disabled={running} onClick={() => runAgents(activeDesk.id)}
+                      className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">
+                      Run Agent
+                    </button>
+                    <button onClick={() => setTab("approvals")}
+                      className="flex-1 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">
+                      Approvals ({agentDrafts.filter(x => x.status === "PENDING").length})
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Hint Pill */}
+              {!activeDesk && (
+                <div className="absolute top-4 left-4 z-10 px-3 py-1.5 rounded-xl bg-black/70 border border-slate-800 text-[11px] text-slate-300">
+                  माउस से ड्रैग करके रूम घुमाएं · किसी भी एजेंट या लैपटॉप पर क्लिक करके ज़ूम करें
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: AUDIT LAB */}
+          {tab === "audit" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-4xl mx-auto w-full space-y-5">
+              <div className="p-5 rounded-3xl bg-gradient-to-r from-[#0b132b] to-[#111936] border border-emerald-500/40 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="text-xs font-bold text-emerald-400 uppercase">Master Growth Audit Score</div>
+                  <div className="text-3xl font-black text-white mt-1">Grade {data.audit_grade} · {data.audit_score}/100</div>
+                  <div className="text-xs text-slate-400 mt-1">जैसे ही आप किसी टास्क पर Mark Fixed दबाएंगे, स्कोर लाइव अपडेट हो जाएगा।</div>
+                </div>
+                <div className="w-48 h-3 rounded-full bg-slate-900 overflow-hidden border border-slate-700">
+                  <div className="h-full bg-emerald-500 transition-all" style={{ width: `${data.audit_score}%` }}></div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {data.audits.map(a => (
+                  <div key={a.id} className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${a.fixed ? "bg-emerald-950/20 border-emerald-500/30" : "bg-[#0a0f1f] border-slate-800"}`}>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-indigo-300">{a.category}</span>
+                        <span className={`text-[10px] font-bold ${a.impact === "High" ? "text-red-400" : "text-amber-400"}`}>{a.impact} Impact (+{a.points} pts)</span>
+                      </div>
+                      <div className={`text-sm font-semibold mt-1 ${a.fixed ? "line-through text-slate-400" : "text-white"}`}>{a.title}</div>
+                    </div>
+                    <button onClick={() => toggleAudit(a.id)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 ${a.fixed ? "bg-emerald-600/20 text-emerald-400 border border-emerald-500/40" : "bg-emerald-600 hover:bg-emerald-500 text-white"}`}>
+                      {a.fixed ? "Fixed ✓" : "Mark Fixed"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: CAMPAIGNS */}
+          {tab === "campaigns" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-5xl mx-auto w-full space-y-5">
+              <div className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
+                <input value={newCamp.name} onChange={e => setNewCamp({...newCamp, name: e.target.value})} placeholder="नए कैंपेन का नाम..." className="md:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none" />
+                <select value={newCamp.platform} onChange={e => setNewCamp({...newCamp, platform: e.target.value})} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none">
+                  <option>YouTube</option><option>Instagram</option><option>WhatsApp</option><option>Website</option>
+                </select>
+                <input value={newCamp.goal} onChange={e => setNewCamp({...newCamp, goal: e.target.value})} placeholder="टारगेट / गोल..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none" />
+                <button onClick={addCampaign} className="py-2 rounded-xl bg-red-600 hover:bg-red-500 font-bold text-white">+ Add Campaign</button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {data.campaigns.map(c => (
+                  <div key={c.id} className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 space-y-3">
+                    <div className="flex justify-between items-center text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-indigo-600/20 text-indigo-300 font-bold">{c.platform}</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-400 font-bold">{c.status}</span>
+                    </div>
+                    <div>
+                      <div className="font-bold text-sm text-white">{c.name}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">{c.goal || "Growth Campaign"}</div>
+                    </div>
+                    <div className="text-[11px] text-slate-400">Lead: <b className="text-slate-200">{c.owner}</b></div>
+                    <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+                      <div className="h-full bg-red-500" style={{ width: `${c.progress || 40}%` }}></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: APPROVALS QUEUE */}
+          {tab === "approvals" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-5xl mx-auto w-full space-y-4">
+              <div className="p-4 rounded-2xl bg-[#0b1224] border border-amber-500/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <div className="font-bold text-sm text-amber-300">CEO Approvals Queue (AUTO-SEND LOCKED OFF)</div>
+                  <div className="text-slate-400">यहाँ हर एजेंट का ड्राफ्ट पहले रुकता है — आप कॉपी, होल्ड या अप्रूव कर सकते हैं।</div>
+                </div>
+                <div className="flex gap-2">
+                  <input value={topic} onChange={e => setTopic(e.target.value)} className="w-64 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 outline-none" placeholder="टॉपिक लिखें..." />
+                  <button disabled={running} onClick={() => runAgents("ALL")} className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">
+                    {running ? "..." : "Generate Fresh Drafts"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {data.approvals.map(item => (
+                  <div key={item.id} className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 space-y-3 flex flex-col">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-white">{item.title}</div>
+                        <div className="text-[11px] text-slate-400">{item.agent_name} · {item.channel} · {item.created_at}</div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.status === "APPROVED" ? "bg-emerald-600/20 text-emerald-400" : item.status === "HELD" ? "bg-amber-500/20 text-amber-300" : "bg-red-600/20 text-red-400"}`}>
+                        {item.status} ({item.grade} · {item.score})
+                      </span>
+                    </div>
+                    <pre className="flex-1 p-3 rounded-xl bg-[#040712] border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap font-sans select-text leading-relaxed">{item.draft_text}</pre>
+                    <div className="flex gap-2 text-xs">
+                      <button onClick={() => { navigator.clipboard?.writeText(item.draft_text); flash("Copied!"); }} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">Copy</button>
+                      <button onClick={() => actApproval(item.id, "HELD")} className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black font-bold">Hold</button>
+                      <button onClick={() => actApproval(item.id, "APPROVED")} className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Approve Draft</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: TEAM */}
+          {tab === "team" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-5xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-4">
+              {DESK_AGENTS.map(a => (
+                <div key={a.id} className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: a.hex }}></span>
+                      <div>
+                        <div className="font-bold text-sm text-white">{a.name}</div>
+                        <div className="text-[11px] text-slate-400">{a.role}</div>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-400">{a.grade}</span>
+                  </div>
+                  <div className="text-xs text-slate-300 bg-[#040712] p-2.5 rounded-xl border border-slate-800">{a.metric}</div>
+                  <div className="flex gap-2">
+                    <button onClick={() => { setSelectedAgent(a.id); setTab("office3d"); }} className="flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold">Zoom Desk</button>
+                    <button disabled={running} onClick={() => runAgents(a.id)} className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">Run Draft</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<CommandHQApp />);
+  </script>
+</body>
+</html>

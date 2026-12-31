@@ -1,0 +1,500 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <title>GAUTAM AI — Laptop & Automation Control Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-[#050814] text-slate-100 font-sans">
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const API = window.location.origin;
+
+    function ControlCenter() {
+      const [sys, setSys] = useState({});
+      const [folder, setFolder] = useState("Desktop");
+      const [files, setFiles] = useState([]);
+      const [curPath, setCurPath] = useState("");
+      const [wa, setWa] = useState({ phone: "", message: "" });
+      const [waStatus, setWaStatus] = useState({ token_set: false, instance_id: "" });
+      const [waInstInput, setWaInstInput] = useState("");
+      const [waNotice, setWaNotice] = useState("");
+      const [waBusy, setWaBusy] = useState(false);
+      const [employees, setEmployees] = useState([]);
+      const [taskEmp, setTaskEmp] = useState("VISION");
+      const [taskText, setTaskText] = useState("");
+      const [taskBusy, setTaskBusy] = useState(false);
+      const [taskResult, setTaskResult] = useState("");
+      const [socialStatus, setSocialStatus] = useState({});
+      const [igForm, setIgForm] = useState({ account_id: "", token: "" });
+      const [igOrder, setIgOrder] = useState({ topic: "", image_url: "", auto_publish: true });
+      const [igRes, setIgRes] = useState(null);
+
+      // YouTube Live State
+      const [ytStatus, setYtStatus] = useState({});
+      const [ytTest, setYtTest] = useState(null);
+      const [ytChannelQ, setYtChannelQ] = useState("");
+      const [ytChannelRes, setYtChannelRes] = useState(null);
+      const [ytSearchQ, setYtSearchQ] = useState("");
+      const [ytVideos, setYtVideos] = useState([]);
+      const [ytBusy, setYtBusy] = useState(false);
+      const [ytErr, setYtErr] = useState("");
+      const [ytOauth, setYtOauth] = useState({ secret_ready: false, connected: false, channel: null });
+      const [ytOauthMsg, setYtOauthMsg] = useState("");
+      const [ytOauthBusy, setYtOauthBusy] = useState(false);
+      const [pcVideos, setPcVideos] = useState([]);
+      const [ytUp, setYtUp] = useState({ file_path: "", title: "", description: "", tags: "", privacy: "private" });
+
+      const loadFiles = async (f) => {
+        setFolder(f);
+        const res = await fetch(`${API}/api/pc/files?folder=${encodeURIComponent(f)}`).then(r => r.json());
+        setFiles(res.items || []);
+        setCurPath(res.current_path || f);
+      };
+
+      const loadSystem = async () => {
+        try {
+          const [s, e, st, ys, ws] = await Promise.all([
+            fetch(`${API}/api/pc/system`).then(r => r.json()),
+            fetch(`${API}/api/employees`).then(r => r.json()),
+            fetch(`${API}/api/automation/status`).then(r => r.json()),
+            fetch(`${API}/api/youtube/status`).then(r => r.json()),
+            fetch(`${API}/api/whatsapp/status`).then(r => r.json())
+          ]);
+          setSys(s); setEmployees(e); setSocialStatus(st); setYtStatus(ys);
+          if (ws) { setWaStatus(ws); if (!waInstInput && ws.instance_id) setWaInstInput(ws.instance_id); }
+        } catch {}
+      };
+
+      useEffect(() => { loadFiles("Desktop"); loadSystem(); const iv = setInterval(loadSystem, 6000); return () => clearInterval(iv); }, []);
+
+      const openFile = async (path) => {
+        await fetch(`${API}/api/pc/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+      };
+      const launchApp = async (app_name) => {
+        await fetch(`${API}/api/pc/app`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ app_name }) });
+      };
+      const sendWhatsApp = async () => {
+        if (!wa.phone) return;
+        await fetch(`${API}/api/pc/whatsapp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wa) });
+      };
+      const sendWhatsAppApi = async () => {
+        if (!wa.phone || !wa.message.trim()) return;
+        setWaBusy(true); setWaNotice("WaAPI se send ho raha hai...");
+        const r = await fetch(`${API}/api/whatsapp/send-api`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wa)
+        }).then(x => x.json());
+        setWaNotice((r.ok ? "OK: " : "Error: ") + (r.detail || ""));
+        if (r.ok) setWa(prev => ({ ...prev, message: "" }));
+        setWaBusy(false);
+      };
+      const detectWaInstance = async () => {
+        setWaBusy(true); setWaNotice("Instance check ho raha hai...");
+        const r = await fetch(`${API}/api/whatsapp/detect`, { method: "POST" }).then(x => x.json());
+        setWaNotice((r.ok ? "OK: " : "Error: ") + (r.detail || ""));
+        if (r.instance_id) setWaInstInput(r.instance_id);
+        loadSystem();
+        setWaBusy(false);
+      };
+      const saveWaInstance = async () => {
+        if (!waInstInput.trim()) return;
+        await fetch(`${API}/api/whatsapp/config`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ instance_id: waInstInput.trim() })
+        });
+        setWaNotice("Instance ID save ho gaya!");
+        loadSystem();
+      };
+      const runEmployeeTask = async (customEmp, customTask) => {
+        const emp = customEmp || taskEmp;
+        const txt = (customTask !== undefined ? customTask : taskText).trim();
+        if (!txt) return;
+        setTaskEmp(emp);
+        setTaskBusy(true); setTaskResult("Kaam chal raha hai...");
+        const res = await fetch(`${API}/api/work/execute`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ employee_id: emp, task_title: txt })
+        }).then(r => r.json());
+        setTaskBusy(false);
+        setTaskResult(`Complete! File saved: workspace/${res.file}\n\n${res.output}`);
+        if (customTask === undefined) setTaskText("");
+      };
+
+      const saveInstagram = async () => {
+        await fetch(`${API}/api/automation/config`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ platform: "instagram", ...igForm })
+        });
+        setIgForm({ account_id: "", token: "" });
+        alert("Instagram Token securely save ho gaya!");
+        loadSystem();
+      };
+
+      const sendIgToManager = async () => {
+        if (!igOrder.topic.trim()) return;
+        setIgRes({ publish_status: "Arjun (MD) kaam Neha ko de raha hai..." });
+        const r = await fetch(`${API}/api/manager/instagram`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(igOrder)
+        }).then(x => x.json());
+        setIgRes(r);
+      };
+
+      // YouTube Handlers
+      const testYoutube = async () => {
+        setYtBusy(true); setYtErr("");
+        const r = await fetch(`${API}/api/youtube/test`, { method: "POST" }).then(x => x.json());
+        setYtTest(r);
+        setYtBusy(false);
+      };
+
+      const lookupChannel = async () => {
+        if (!ytChannelQ.trim()) return;
+        setYtBusy(true); setYtErr("");
+        const r = await fetch(`${API}/api/youtube/channel?q=${encodeURIComponent(ytChannelQ.trim())}`).then(x => x.json());
+        if (r.ok) setYtChannelRes(r.channel);
+        else { setYtChannelRes(null); setYtErr(r.error || "Error"); }
+        setYtBusy(false);
+      };
+
+      const loadTrending = async () => {
+        setYtBusy(true); setYtErr("");
+        const r = await fetch(`${API}/api/youtube/trending?region=IN`).then(x => x.json());
+        if (r.ok) setYtVideos(r.items || []);
+        else setYtErr(r.error || "Trending load nahi hua");
+        setYtBusy(false);
+      };
+
+      const searchYoutube = async () => {
+        if (!ytSearchQ.trim()) return;
+        setYtBusy(true); setYtErr("");
+        const r = await fetch(`${API}/api/youtube/search?q=${encodeURIComponent(ytSearchQ.trim())}`).then(x => x.json());
+        if (r.ok) setYtVideos(r.items || []);
+        else setYtErr(r.error || "Search fail hua");
+        setYtBusy(false);
+      };
+
+      const loadYtOauth = async () => {
+        try {
+          const [st, vids] = await Promise.all([
+            fetch(`${API}/api/youtube/oauth/status`).then(r => r.json()),
+            fetch(`${API}/api/youtube/local-videos`).then(r => r.json())
+          ]);
+          setYtOauth(st);
+          setPcVideos(vids.items || []);
+        } catch {}
+      };
+      useEffect(() => { loadYtOauth(); }, []);
+
+      const connectMyYt = async () => {
+        setYtOauthBusy(true);
+        setYtOauthMsg("Browser mein Google login khul raha hai — apna YouTube account choose karke Allow dabayein...");
+        try {
+          const r = await fetch(`${API}/api/youtube/oauth/connect`, { method: "POST" }).then(x => x.json());
+          setYtOauthMsg((r.ok ? "OK: " : "Error: ") + (r.detail || ""));
+          await loadYtOauth();
+          loadSystem();
+        } catch (err) {
+          setYtOauthMsg("Error: " + err.message);
+        }
+        setYtOauthBusy(false);
+      };
+
+      const disconnectMyYt = async () => {
+        await fetch(`${API}/api/youtube/oauth/disconnect`, { method: "POST" });
+        setYtOauthMsg("Channel disconnect ho gaya.");
+        loadYtOauth();
+      };
+
+      const uploadToYt = async () => {
+        if (!ytUp.file_path.trim() || !ytUp.title.trim()) {
+          setYtOauthMsg("Video file aur Title dono zaroori hain.");
+          return;
+        }
+        setYtOauthBusy(true);
+        setYtOauthMsg("Video YouTube par upload ho raha hai, thoda wait karein...");
+        try {
+          const r = await fetch(`${API}/api/youtube/oauth/upload`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(ytUp)
+          }).then(x => x.json());
+          setYtOauthMsg((r.ok ? "SUCCESS: " : "Error: ") + (r.detail || ""));
+          if (r.ok) { setYtUp(prev => ({ ...prev, title: "", description: "", tags: "" })); loadYtOauth(); }
+        } catch (err) {
+          setYtOauthMsg("Upload error: " + err.message);
+        }
+        setYtOauthBusy(false);
+      };
+
+      const fmtNum = (n) => Number(n || 0).toLocaleString("en-IN");
+
+      return (
+        <div className="min-h-screen p-6 max-w-7xl mx-auto space-y-6">
+          {/* Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0a0f1f] p-4 rounded-2xl border border-slate-800">
+            <div className="flex items-center gap-3">
+              <a href="/" className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-red-600 text-xs font-bold">← Back to Boardroom</a>
+              <h1 className="font-bold text-lg text-white">Laptop Control & Automation Hub</h1>
+            </div>
+            <div className="flex gap-4 text-xs">
+              <span>Battery: <b className="text-emerald-400">{sys.battery_percent ?? "--"}%</b> {sys.plugged_in ? "(Charging)" : ""}</span>
+              <span>CPU: <b className="text-indigo-400">{sys.cpu_percent ?? 0}%</b></span>
+              <span>RAM: <b className="text-amber-400">{sys.ram_percent ?? 0}%</b></span>
+            </div>
+          </div>
+
+          {/* LIVE YOUTUBE STUDIO & ANALYTICS HUB */}
+          <div className="bg-[#0a0f1f] p-5 rounded-2xl border border-red-500/40 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-bold text-base text-red-400">YouTube Live Hub (Aryan — YouTube Manager)</div>
+                <div className="text-xs text-slate-400">
+                  API Key: {ytStatus.api_key_set ? <b className="text-emerald-400">Active ({ytStatus.masked_key})</b> : <b className="text-amber-400">Not Set</b>}
+                  {" | "}
+                  Auto-Upload OAuth: {ytStatus.oauth_upload_ready ? <b className="text-emerald-400">Ready</b> : <b className="text-amber-400">Needs data/client_secret.json</b>}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button disabled={ytBusy} onClick={testYoutube} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">Test YouTube API</button>
+                <button disabled={ytBusy} onClick={loadTrending} className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold">India Trending</button>
+              </div>
+            </div>
+
+            {ytTest && (
+              <div className={`p-2.5 rounded-xl text-xs border ${ytTest.ok ? "bg-emerald-600/10 border-emerald-500/40 text-emerald-300" : "bg-red-600/10 border-red-500/40 text-red-300"}`}>
+                {ytTest.ok ? "OK: " : "Error: "}{ytTest.detail}
+              </div>
+            )}
+            {ytErr && <div className="p-2.5 rounded-xl text-xs bg-red-600/10 border border-red-500/40 text-red-300">{ytErr}</div>}
+
+            {/* MY CONNECTED YOUTUBE CHANNEL + DIRECT VIDEO UPLOAD */}
+            <div className="p-4 rounded-xl bg-[#050814] border border-emerald-500/40 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-emerald-400">My YouTube Channel OAuth & Direct Video Upload</div>
+                  <div className="text-[11px] text-slate-400">
+                    client_secret.json: {ytOauth.secret_ready ? <b className="text-emerald-400">Ready</b> : <b className="text-amber-400">Missing (Download JSON dabakar retry karein)</b>}
+                    {" | "}
+                    Channel: {ytOauth.connected && ytOauth.channel ? <b className="text-white">{ytOauth.channel.title} ({fmtNum(ytOauth.channel.subscribers)} subs)</b> : <b className="text-amber-400">Not Connected</b>}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  {!ytOauth.connected ? (
+                    <button disabled={ytOauthBusy} onClick={connectMyYt} className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">
+                      {ytOauthBusy ? "Waiting for Google Login..." : "Connect My YouTube Channel"}
+                    </button>
+                  ) : (
+                    <>
+                      <button onClick={loadYtOauth} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Refresh</button>
+                      <button onClick={disconnectMyYt} className="px-3 py-1.5 rounded-xl bg-red-600/80 hover:bg-red-600 text-xs font-bold">Disconnect</button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {ytOauthMsg && (
+                <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-amber-300 break-all">{ytOauthMsg}</div>
+              )}
+
+              {ytOauth.connected && (
+                <div className="pt-2 border-t border-slate-800 space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      value={ytUp.file_path}
+                      onChange={e => setYtUp({ ...ytUp, file_path: e.target.value })}
+                      className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs"
+                    >
+                      <option value="">PC se video select karein (Videos / Downloads / Desktop)...</option>
+                      {pcVideos.map(v => (
+                        <option key={v.path} value={v.path}>[{v.folder}] {v.name} ({v.size_mb} MB)</option>
+                      ))}
+                    </select>
+                    <select
+                      value={ytUp.privacy}
+                      onChange={e => setYtUp({ ...ytUp, privacy: e.target.value })}
+                      className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs"
+                    >
+                      <option value="private">Private (Safe Test)</option>
+                      <option value="unlisted">Unlisted</option>
+                      <option value="public">Public</option>
+                    </select>
+                  </div>
+                  <input value={ytUp.file_path} onChange={e => setYtUp({ ...ytUp, file_path: e.target.value })} placeholder="Ya video ka full path paste karein (C:\Users\...\video.mp4)" className="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <input value={ytUp.title} onChange={e => setYtUp({ ...ytUp, title: e.target.value })} placeholder="YouTube Video Title..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                    <input value={ytUp.tags} onChange={e => setYtUp({ ...ytUp, tags: e.target.value })} placeholder="Tags (comma se alag: bhojpuri, dj remix, viral)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                  </div>
+                  <div className="flex gap-2">
+                    <input value={ytUp.description} onChange={e => setYtUp({ ...ytUp, description: e.target.value })} placeholder="Video Description..." className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                    <button disabled={ytOauthBusy} onClick={uploadToYt} className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold shrink-0">
+                      {ytOauthBusy ? "Uploading..." : "Upload Video"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Channel Stats Checker */}
+              <div className="p-4 rounded-xl bg-[#050814] border border-slate-800 space-y-3">
+                <div className="text-xs font-bold text-slate-200">Check Any YouTube Channel Stats</div>
+                <div className="flex gap-2">
+                  <input value={ytChannelQ} onChange={e => setYtChannelQ(e.target.value)} onKeyDown={e => e.key === "Enter" && lookupChannel()}
+                    placeholder="Channel name ya @handle (e.g. DJ GK Kurmichak)" className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none" />
+                  <button disabled={ytBusy} onClick={lookupChannel} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Check</button>
+                </div>
+                {ytChannelRes && (
+                  <div className="space-y-2 text-xs pt-1">
+                    <div className="font-bold text-sm text-white">{ytChannelRes.title} <span className="text-slate-400 font-normal">{ytChannelRes.handle}</span></div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800"><div className="text-[10px] text-slate-400">Subscribers</div><b className="text-emerald-400">{fmtNum(ytChannelRes.subscribers)}</b></div>
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800"><div className="text-[10px] text-slate-400">Total Views</div><b className="text-indigo-400">{fmtNum(ytChannelRes.views)}</b></div>
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800"><div className="text-[10px] text-slate-400">Videos</div><b className="text-amber-400">{fmtNum(ytChannelRes.videos)}</b></div>
+                    </div>
+                    <div className="space-y-1 max-h-32 overflow-y-auto">
+                      {(ytChannelRes.latest_videos || []).map(v => (
+                        <div key={v.id} className="flex justify-between items-center gap-2 p-1.5 rounded bg-slate-900/70 text-[11px]">
+                          <a href={v.url} target="_blank" className="truncate text-slate-200 hover:text-red-400">{v.title}</a>
+                          <span className="text-slate-500 shrink-0">{v.published}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Viral Topic Search & Aryan Script Generator */}
+              <div className="p-4 rounded-xl bg-[#050814] border border-slate-800 space-y-3">
+                <div className="text-xs font-bold text-slate-200">Viral Video Research & Aryan Script Generator</div>
+                <div className="flex gap-2">
+                  <input value={ytSearchQ} onChange={e => setYtSearchQ(e.target.value)} onKeyDown={e => e.key === "Enter" && searchYoutube()}
+                    placeholder="Topic search karein (e.g. Bhojpuri DJ remix, AI business)..." className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none" />
+                  <button disabled={ytBusy} onClick={searchYoutube} className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold">Search</button>
+                </div>
+                <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                  {ytVideos.length === 0 && <div className="text-xs text-slate-500">India Trending dabayein ya koi topic search karein.</div>}
+                  {ytVideos.map(v => (
+                    <div key={v.id} className="p-2 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="min-w-0">
+                        <a href={v.url} target="_blank" className="font-semibold text-white hover:text-red-400 block truncate">{v.title}</a>
+                        <div className="text-[10px] text-slate-400">{v.channel} | {fmtNum(v.views)} views</div>
+                      </div>
+                      <button
+                        onClick={() => runEmployeeTask("VISION", `Is viral YouTube video ke style aur topic par naya viral Hindi script, 3 clicky titles, description aur 15 SEO tags likho: ${v.title}`)}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold shrink-0 text-[10px]"
+                      >Aryan Script</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* 1. LAPTOP FILE & VIDEO EXPLORER */}
+            <div className="bg-[#0a0f1f] p-5 rounded-2xl border border-slate-800 space-y-3">
+              <div className="font-bold text-sm text-red-400">Laptop File & Video Explorer</div>
+              <div className="flex gap-1.5 flex-wrap">
+                {["Desktop", "Downloads", "Documents", "Videos", "Pictures", "Workspace"].map(f => (
+                  <button key={f} onClick={() => loadFiles(f)} className={`px-3 py-1 rounded-lg text-xs font-bold ${folder===f ? "bg-red-600" : "bg-slate-800 hover:bg-slate-700"}`}>{f}</button>
+                ))}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">Path: {curPath}</div>
+              <div className="h-60 overflow-y-auto space-y-1.5 pr-1">
+                {files.map(item => (
+                  <div key={item.path} className="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+                    <span className="truncate flex-1">{item.is_dir ? "[DIR] " : ""}{item.name}</span>
+                    {item.is_dir ? (
+                      <button onClick={() => loadFiles(item.path)} className="px-2.5 py-1 rounded bg-indigo-600 text-[10px] font-bold">Open</button>
+                    ) : (
+                      <button onClick={() => openFile(item.path)} className="px-2.5 py-1 rounded bg-emerald-600 text-[10px] font-bold">Launch</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. APP LAUNCHER + WHATSAPP DIRECT */}
+            <div className="space-y-6">
+              <div className="bg-[#0a0f1f] p-5 rounded-2xl border border-slate-800 space-y-3">
+                <div className="font-bold text-sm text-indigo-400">Quick Windows App Launcher</div>
+                <div className="grid grid-cols-4 gap-2 text-xs">
+                  {[["chrome","Chrome"],["vscode","VS Code"],["whatsapp","WhatsApp"],["explorer","Explorer"],["notepad","Notepad"],["calc","Calc"],["yt_studio","YT Studio"],["instagram","Instagram"]].map(([k,v]) => (
+                    <button key={k} onClick={() => launchApp(k)} className="py-2.5 rounded-xl bg-slate-900 hover:bg-indigo-600 border border-slate-800 font-bold transition">{v}</button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-[#0a0f1f] p-5 rounded-2xl border border-emerald-500/40 space-y-3">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <div className="font-bold text-sm text-emerald-400">WhatsApp Automation (WaAPI + Direct)</div>
+                  <span className="text-[10px] text-slate-400">
+                    Token: {waStatus.token_set ? <b className="text-emerald-400">Saved</b> : <b className="text-amber-400">Not Set</b>}
+                    {" | "}Instance: <b className="text-indigo-300">{waStatus.instance_id || "None"}</b>
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <input value={waInstInput} onChange={e => setWaInstInput(e.target.value)} placeholder="WaAPI Instance ID (auto-detect ya paste karein)" className="flex-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                  <button disabled={waBusy} onClick={detectWaInstance} className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Auto-Detect</button>
+                  <button onClick={saveWaInstance} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Save ID</button>
+                </div>
+                <div className="flex gap-2">
+                  <input value={wa.phone} onChange={e => setWa({...wa, phone: e.target.value})} placeholder="Mobile Number" className="w-40 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                  <input value={wa.message} onChange={e => setWa({...wa, message: e.target.value})} placeholder="Message likhein..." className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                  <button disabled={waBusy} onClick={sendWhatsAppApi} className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">API Send</button>
+                  <button onClick={sendWhatsApp} className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold" title="Open in WhatsApp Web">Web</button>
+                </div>
+                {waNotice && <div className="text-[11px] text-amber-300 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">{waNotice}</div>}
+              </div>
+            </div>
+
+            {/* 3. MULTI-EMPLOYEE TASK ASSIGNMENT */}
+            <div className="bg-[#0a0f1f] p-5 rounded-2xl border border-slate-800 space-y-3">
+              <div className="font-bold text-sm text-amber-400">Alag-Alag AI Employee Ko Kaam Dein</div>
+              <div className="flex gap-2">
+                <select value={taskEmp} onChange={e => setTaskEmp(e.target.value)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs">
+                  {employees.map(e => <option key={e.id} value={e.id}>{e.name} ({e.designation})</option>)}
+                </select>
+                <input value={taskText} onChange={e => setTaskText(e.target.value)} placeholder="Kaam likhein (YouTube script, HTML code, plan)..." className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                <button disabled={taskBusy} onClick={() => runEmployeeTask()} className="px-4 py-2 rounded-xl bg-red-600 text-xs font-bold">{taskBusy ? "..." : "Run"}</button>
+              </div>
+              {taskResult && <pre className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 max-h-48 overflow-y-auto whitespace-pre-wrap">{taskResult}</pre>}
+            </div>
+
+            {/* 4. INSTAGRAM AUTOMATION + MANAGER ARJUN DELEGATION */}
+            <div className="bg-[#0a0f1f] p-5 rounded-2xl border border-slate-800 space-y-3">
+              <div className="font-bold text-sm text-purple-400">Instagram Automation & Manager Arjun Order</div>
+              <div className="text-xs bg-slate-900 p-2.5 rounded-xl border border-slate-800">
+                Instagram Graph API: {socialStatus.instagram_connected ? <b className="text-emerald-400">Connected</b> : <b className="text-amber-400">Disconnected</b>}
+              </div>
+              <div className="flex gap-2">
+                <input value={igForm.account_id} onChange={e => setIgForm({...igForm, account_id: e.target.value})} placeholder="Instagram Business ID" className="w-40 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                <input type="password" value={igForm.token} onChange={e => setIgForm({...igForm, token: e.target.value})} placeholder="Meta Access Token" className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                <button onClick={saveInstagram} className="px-4 py-2 rounded-xl bg-purple-600 text-xs font-bold">Connect</button>
+              </div>
+              <div className="pt-2 border-t border-slate-800 space-y-2">
+                <input value={igOrder.topic} onChange={e => setIgOrder({...igOrder, topic: e.target.value})} placeholder="Instagram post topic..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                <div className="flex gap-2">
+                  <input value={igOrder.image_url} onChange={e => setIgOrder({...igOrder, image_url: e.target.value})} placeholder="Public Image URL (https://...)" className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+                  <button onClick={sendIgToManager} className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-xs font-bold">Order Arjun</button>
+                </div>
+                {igRes && (
+                  <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] space-y-1">
+                    <div className="text-emerald-400 font-bold">{igRes.publish_status}</div>
+                    {igRes.caption && <div className="text-slate-300 whitespace-pre-wrap">{igRes.caption}</div>}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    ReactDOM.createRoot(document.getElementById("root")).render(<ControlCenter />);
+  </script>
+</body>
+</html>

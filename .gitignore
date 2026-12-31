@@ -1,0 +1,15 @@
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.pyc
+*.bak
+*.db-journal
+.env
+data/client_secret.json
+data/yt_token.json
+_backup_*/
+workspace/videos/
+*.mp4
+.firebase/
+firebase-debug.log

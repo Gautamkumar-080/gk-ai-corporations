@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="hi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Gautam AI — Mobile CEO Remote</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#050814] text-slate-100 min-h-screen flex flex-col font-sans">
+  <header class="px-4 py-3 bg-[#0a1024] border-b border-slate-800 flex items-center justify-between sticky top-0 z-20">
+    <div>
+      <div class="font-black text-sm text-white">📱 Gautam AI Mobile Remote</div>
+      <div id="statLine" class="text-[11px] text-emerald-400">कनेक्ट हो रहा है...</div>
+    </div>
+    <button onclick="toggleStop()" id="stopBtn" class="px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold">⛔ Stop</button>
+  </header>
+
+  <nav class="grid grid-cols-3 gap-1.5 p-2.5 bg-[#070c1b] border-b border-slate-800 text-xs font-bold">
+    <button onclick="showTab('chat')" id="btn_chat" class="py-2 rounded-xl bg-red-600 text-white">💬 Chat</button>
+    <button onclick="showTab('quick')" id="btn_quick" class="py-2 rounded-xl bg-slate-900 text-slate-300">⚡ Quick Actions</button>
+    <button onclick="showTab('files')" id="btn_files" class="py-2 rounded-xl bg-slate-900 text-slate-300">📂 Files</button>
+  </nav>
+
+  <!-- CHAT TAB -->
+  <section id="tab_chat" class="flex-1 flex flex-col p-3 gap-2.5">
+    <select id="empSel" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-white outline-none"></select>
+    <div id="chatBox" class="flex-1 min-h-[52vh] max-h-[60vh] overflow-y-auto rounded-2xl bg-[#090f22] border border-slate-800 p-3 space-y-2.5 text-xs">
+      <div class="text-center text-slate-400 py-8">अपने किसी भी AI एम्प्लॉई को यहीं मोबाइल से सीधा ऑर्डर दें!</div>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="startVoice()" id="micBtn" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold">🎤</button>
+      <input id="msgInp" onkeydown="if(event.key==='Enter')sendMsg()" placeholder="आदेश लिखें या बोलें..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm outline-none" />
+      <button onclick="sendMsg()" class="px-4 py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm">Send</button>
+    </div>
+  </section>
+
+  <!-- QUICK ACTIONS TAB -->
+  <section id="tab_quick" class="hidden flex-1 p-4 space-y-3 text-xs">
+    <div class="p-4 rounded-2xl bg-[#0a1024] border border-slate-800 space-y-2.5">
+      <div class="font-bold text-sm text-white">🎨 1-Click Thumbnail बनाएं</div>
+      <input id="thTitle" value="VIRAL REMIX 2026" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700" />
+      <button onclick="makeThumb()" class="w-full py-2.5 rounded-xl bg-pink-600 text-white font-bold">Generate 1280×720 PNG</button>
+      <img id="thPrev" class="hidden w-full rounded-xl border border-slate-700 mt-2" />
+    </div>
+    <div class="grid grid-cols-2 gap-2.5">
+      <button onclick="getBrief('morning')" class="py-3 rounded-2xl bg-amber-500 text-black font-bold">☀ Morning Brief</button>
+      <button onclick="getBrief('evening')" class="py-3 rounded-2xl bg-indigo-600 text-white font-bold">🌙 Evening Brief</button>
+    </div>
+    <div id="briefOut" class="hidden p-3.5 rounded-2xl bg-slate-900 border border-emerald-500/40 text-slate-200 leading-relaxed"></div>
+  </section>
+
+  <!-- FILES TAB -->
+  <section id="tab_files" class="hidden flex-1 p-3 space-y-2 text-xs">
+    <button onclick="loadFiles()" class="w-full py-2 rounded-xl bg-indigo-600 text-white font-bold">↻ Refresh Workspace Files</button>
+    <div id="filesList" class="space-y-2"></div>
+  </section>
+
+  <script>
+    const API = window.location.origin;
+    let stopped = false;
+
+    function showTab(t) {
+      ["chat", "quick", "files"].forEach(k => {
+        document.getElementById("tab_" + k).classList.toggle("hidden", k !== t);
+        document.getElementById("btn_" + k).className = k === t ? "py-2 rounded-xl bg-red-600 text-white" : "py-2 rounded-xl bg-slate-900 text-slate-300";
+      });
+      if (t === "files") loadFiles();
+    }
+
+    async function init() {
+      try {
+        const [rt, emps] = await Promise.all([
+          fetch(API + "/api/realtime/telemetry").then(r => r.json()),
+          fetch(API + "/api/employees").then(r => r.json())
+        ]);
+        const b = rt.budget || {};
+        document.getElementById("statLine").textContent = `● Live · Spend ₹${b.spent_month_inr ?? 0} / ₹${b.limit_inr ?? 5000}`;
+        const list = Array.isArray(emps) ? emps : (emps.employees || []);
+        const sel = document.getElementById("empSel");
+        sel.innerHTML = list.map(e => `<option value="${e.id}">${e.name} — ${e.designation}</option>`).join("");
+      } catch {
+        document.getElementById("statLine").textContent = "सर्वर से कनेक्ट नहीं हो पाया";
+      }
+    }
+
+    async function sendMsg(overrideText = null) {
+      const inp = document.getElementById("msgInp");
+      const msg = (overrideText !== null ? overrideText : inp.value).trim();
+      if (!msg) return;
+      if (overrideText === null) inp.value = "";
+      const aid = document.getElementById("empSel").value || "ALEX";
+      const box = document.getElementById("chatBox");
+      box.innerHTML += `<div class="p-2.5 rounded-2xl bg-red-600/25 border border-red-500/40 ml-8 text-rose-100"><b>आप:</b> ${msg}</div>`;
+      box.scrollTop = box.scrollHeight;
+
+      const r = await fetch(API + "/api/chat/live", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ employee_id: aid, message: msg, voice_mode: false })
+      }).then(x => x.json());
+      box.innerHTML += `<div class="p-2.5 rounded-2xl bg-slate-900 border border-slate-700 mr-6 text-slate-100"><b>${aid}:</b> ${r.reply || "Done"}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function startVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert("मोबाइल Chrome में माइक सपोर्ट है"); return; }
+      const rec = new SR(); rec.lang = "hi-IN";
+      document.getElementById("micBtn").classList.add("animate-pulse");
+      rec.onresult = (e) => { document.getElementById("micBtn").classList.remove("animate-pulse"); sendMsg(e.results[0][0].transcript); };
+      rec.onend = () => document.getElementById("micBtn").classList.remove("animate-pulse");
+      rec.start();
+    }
+
+    async function makeThumb() {
+      const title = document.getElementById("thTitle").value.trim() || "GAUTAM AI";
+      const r = await fetch(API + "/api/suite/thumbnail/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, subtitle: "GAUTAM AI CORP" })
+      }).then(x => x.json());
+      if (r.url) {
+        const img = document.getElementById("thPrev");
+        img.src = API + r.url + "?t=" + Date.now();
+        img.classList.remove("hidden");
+      }
+    }
+
+    async function getBrief(period) {
+      const r = await fetch(API + "/api/v2/briefing/" + period).then(x => x.json());
+      const out = document.getElementById("briefOut");
+      out.textContent = r.speech_text || "No data";
+      out.classList.remove("hidden");
+    }
+
+    async function loadFiles() {
+      const r = await fetch(API + "/api/ws-studio/files").then(x => x.json());
+      const list = document.getElementById("filesList");
+      list.innerHTML = (r.files || []).slice(0, 20).map(f => `
+        <div class="p-3 rounded-xl bg-[#0a1024] border border-slate-800 flex justify-between items-center gap-2">
+          <div class="min-w-0"><div class="font-bold text-white truncate">${f.name}</div><div class="text-[10px] text-cyan-300">${f.agent_name} · ${f.size_kb} KB</div></div>
+          <a href="${API}${f.url}" target="_blank" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold shrink-0">Open</a>
+        </div>
+      `).join("") || '<div class="text-center text-slate-500 py-6">कोई फाइल नहीं मिली।</div>';
+    }
+
+    async function toggleStop() {
+      stopped = !stopped;
+      await fetch(API + "/api/v2/security", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates: { emergency_stop: stopped ? "1" : "0" } })
+      });
+      const btn = document.getElementById("stopBtn");
+      btn.textContent = stopped ? "▶ Resume" : "⛔ Stop";
+      btn.className = stopped ? "px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold" : "px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold";
+    }
+
+    init();
+  </script>
+</body>
+</html>

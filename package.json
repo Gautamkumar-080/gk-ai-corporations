@@ -1,0 +1,11 @@
+﻿{
+  "name": "gautam-ai-corporation",
+  "version": "1.0.0",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.2.1"
+  }
+}

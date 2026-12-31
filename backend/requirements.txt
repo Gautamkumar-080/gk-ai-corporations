@@ -1,0 +1,11 @@
+﻿fastapi
+uvicorn
+pydantic
+python-multipart
+httpx
+psutil
+keyring
+edge-tts
+apscheduler
+google-genai
+openai

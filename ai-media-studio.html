@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pro AI वीडियो और फोटो स्टूडियो</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 14px; background: #070b14; color: #f8fafc;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    .wrap {
+      max-width: 960px; margin: 0 auto; background: #0f172a;
+      border: 1px solid #334155; border-radius: 18px; padding: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .head h2 { margin: 0; font-size: 18px; }
+    .key-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #1e293b; padding: 8px 10px; border-radius: 10px; margin-bottom: 12px; border: 1px solid #334155; }
+    .key-bar input { flex: 1; min-width: 220px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 8px; padding: 7px 10px; font-size: 12px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid #1e293b; padding-bottom: 10px; }
+    .tab {
+      flex: 1; min-width: 140px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+      border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .tab.active { background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; border-color: #60a5fa; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #94a3b8; }
+    .inp, .sel {
+      background: #1e293b; color: #f8fafc; border: 1px solid #475569;
+      border-radius: 9px; padding: 8px 10px; font-size: 13px; width: 100%;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 9px;
+      padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn.green { background: linear-gradient(135deg, #16a34a, #059669); border: none; color: #fff; }
+    .btn.blue { background: #2563eb; border: none; color: #fff; }
+    .btn.active { background: #7c3aed; border-color: #a78bfa; color: #fff; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .stage {
+      position: relative; background: #020617; border: 1px solid #1e293b; border-radius: 12px;
+      min-height: 230px; display: flex; align-items: center; justify-content: center; overflow: hidden; margin: 10px 0;
+    }
+    .stage video, .stage canvas { max-width: 100%; max-height: 380px; display: block; }
+    .status { font-size: 13px; color: #38bdf8; margin: 6px 0; min-height: 18px; }
+    .sub {
+      position: absolute; bottom: 46px; left: 5%; right: 5%; text-align: center;
+      background: rgba(0,0,0,0.78); color: #fff; padding: 8px 12px; border-radius: 8px;
+      font-size: 15px; display: none; pointer-events: none;
+    }
+    .timer {
+      display: none; background: #1e293b; border: 1px solid #38bdf8; border-radius: 12px;
+      padding: 12px; text-align: center; margin: 10px 0;
+    }
+    .count { font-size: 28px; font-weight: 800; color: #38bdf8; }
+    .bar { height: 8px; background: #0f172a; border-radius: 99px; margin-top: 8px; overflow: hidden; }
+    .fill { height: 100%; width: 5%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width 0.3s; }
+    .log { max-height: 150px; overflow-y: auto; background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 10px; font-size: 12px; line-height: 1.5; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <h2>⚡ Pro AI वीडियो और फोटो स्टूडियो (All-in-One)</h2>
+      <span style="font-size:12px;color:#94a3b8;">Single File • No Backend Needed</span>
+    </div>
+
+    <div class="key-bar">
+      <span style="font-size:12px;font-weight:600;color:#cbd5e1;">🔑 Groq API Key (वीडियो ट्रांसलेट व AI प्रॉम्प्ट के लिए):</span>
+      <input type="password" id="groq-key" placeholder="gsk_... अपनी फ्री Groq Key यहाँ पेस्ट करें (एक बार सेव हो जाएगी)" />
+      <button class="btn blue" id="save-key" style="padding:7px 12px;">सेव करें</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="ve">🎬 वीडियो एडिटर</button>
+      <button class="tab" data-tab="vc">🎞️ वीडियो क्रिएटर</button>
+      <button class="tab" data-tab="pe">🖼️ फोटो एडिटर + AI</button>
+      <button class="tab" data-tab="vt">🌐 वीडियो ट्रांसलेट</button>
+    </div>
+
+    <!-- 1. VIDEO EDITOR -->
+    <div class="pane active" id="pane-ve">
+      <div class="grid">
+        <label class="field">वीडियो चुनें<input type="file" id="ve-file" accept="video/*" class="inp" /></label>
+        <label class="field">फ़िल्टर
+          <select id="ve-filter" class="sel">
+            <option value="none">Original</option>
+            <option value="contrast(1.22) saturate(1.25) brightness(0.96)">Cinematic Pro</option>
+            <option value="saturate(1.6) contrast(1.12)">Vivid Color</option>
+            <option value="grayscale(1) contrast(1.2)">Black & White</option>
+            <option value="sepia(0.38) saturate(1.3)">Warm Golden</option>
+            <option value="hue-rotate(185deg) saturate(1.15)">Cool Blue</option>
+            <option value="sepia(0.65) contrast(1.1)">Vintage Retro</option>
+          </select>
+        </label>
+        <label class="field">फ़्रेम साइज़
+          <select id="ve-ratio" class="sel">
+            <option value="original">Original</option>
+            <option value="16:9">YouTube (16:9)</option>
+            <option value="9:16">Reels / Shorts (9:16)</option>
+            <option value="1:1">Square (1:1)</option>
+          </select>
+        </label>
+        <label class="field">स्पीड (<span id="ve-speed-lbl">1.0x</span>)
+          <input type="range" id="ve-speed" min="0.5" max="2" step="0.25" value="1" />
+        </label>
+        <label class="field">Start (सेकंड)<input type="number" id="ve-start" value="0" min="0" step="0.5" class="inp" /></label>
+        <label class="field">End (सेकंड, 0 = पूरा)<input type="number" id="ve-end" value="0" min="0" step="0.5" class="inp" /></label>
+        <label class="field">वॉटरमार्क / टेक्स्ट<input type="text" id="ve-text" placeholder="जैसे: @MyAI" class="inp" /></label>
+        <label class="field">ऑडियो<select id="ve-mute" class="sel"><option value="0">चालू रखें</option><option value="1">म्यूट करें</option></select></label>
+      </div>
+      <div class="stage">
+        <video id="ve-video" controls playsinline style="display:none;"></video>
+        <canvas id="ve-canvas" style="display:none;"></canvas>
+        <span id="ve-empty" style="color:#64748b;">एडिट करने के लिए कोई वीडियो चुनें</span>
+      </div>
+      <div class="row">
+        <button class="btn green" id="ve-export">💾 एडिटेड वीडियो डाउनलोड करें</button>
+      </div>
+      <div class="status" id="ve-status"></div>
+    </div>
+
+    <!-- 2. VIDEO CREATOR -->
+    <div class="pane" id="pane-vc">
+      <div class="grid">
+        <label class="field">कई फोटो चुनें<input type="file" id="vc-photos" accept="image/*" multiple class="inp" /></label>
+        <label class="field">बैकग्राउंड म्यूज़िक (MP3)<input type="file" id="vc-music" accept="audio/*" class="inp" /></label>
+        <label class="field">हर फोटो का समय (सेकंड)<input type="number" id="vc-sec" value="3" min="1" max="10" class="inp" /></label>
+        <label class="field">वीडियो फ़ॉर्मेट
+          <select id="vc-ratio" class="sel">
+            <option value="1280x720">YouTube HD (16:9)</option>
+            <option value="720x1280">Reels / Shorts (9:16)</option>
+            <option value="1080x1080">Instagram (1:1)</option>
+          </select>
+        </label>
+        <label class="field">वीडियो टाइटल<input type="text" id="vc-title" placeholder="वीडियो पर लिखने वाला टाइटल" class="inp" /></label>
+      </div>
+      <div class="stage"><canvas id="vc-canvas" width="640" height="360"></canvas></div>
+      <div class="row">
+        <button class="btn green" id="vc-create">✨ स्लाइडशो वीडियो बनाएँ और डाउनलोड करें</button>
+      </div>
+      <div class="status" id="vc-status"></div>
+    </div>
+
+    <!-- 3. PHOTO EDITOR + AI PHOTO CREATOR -->
+    <div class="pane" id="pane-pe">
+      <div class="grid">
+        <label class="field">AI से नई फोटो बनाएँ (प्रॉम्प्ट लिखें)
+          <input type="text" id="pe-ai-prompt" placeholder="जैसे: royal Indian lion with glowing crown" class="inp" />
+        </label>
+        <label class="field">स्टाइल
+          <select id="pe-ai-style" class="sel">
+            <option value="cinematic 8k">Cinematic 8K</option>
+            <option value="3d pixar render">3D Render</option>
+            <option value="anime art">Anime Art</option>
+            <option value="youtube thumbnail vibrant">YouTube Thumbnail</option>
+            <option value="realistic studio portrait">Realistic Portrait</option>
+          </select>
+        </label>
+        <label class="field">साइज़
+          <select id="pe-ai-ratio" class="sel">
+            <option value="1024x1024">Square (1:1)</option>
+            <option value="1280x720">YouTube (16:9)</option>
+            <option value="720x1280">Reels (9:16)</option>
+          </select>
+        </label>
+        <div class="field" style="justify-content:flex-end;">
+          <button class="btn blue" id="pe-ai-gen">🪄 AI फोटो बनाएँ</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <label class="field">या अपनी फोटो अपलोड करें<input type="file" id="pe-file" accept="image/*" class="inp" /></label>
+        <label class="field">टेक्स्ट जोड़ें<input type="text" id="pe-text" placeholder="फोटो पर लिखें..." class="inp" /></label>
+        <label class="field">कलर<input type="color" id="pe-color" value="#ffffff" class="inp" style="height:36px;padding:3px;" /></label>
+        <label class="field">प्रीसेट
+          <select id="pe-preset" class="sel">
+            <option value="none">Normal</option>
+            <option value="cinematic">Cinematic HDR</option>
+            <option value="bw">Black & White</option>
+            <option value="vintage">Vintage</option>
+            <option value="vivid">Pop Vivid</option>
+            <option value="warm">Warm Glow</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid">
+        <label class="field">ब्राइटनेस<input type="range" id="pe-bright" min="50" max="160" value="100" /></label>
+        <label class="field">कंट्रास्ट<input type="range" id="pe-contrast" min="50" max="180" value="100" /></label>
+        <label class="field">सैचुरेशन<input type="range" id="pe-sat" min="0" max="200" value="100" /></label>
+        <label class="field">ब्लर<input type="range" id="pe-blur" min="0" max="8" step="0.5" value="0" /></label>
+      </div>
+
+      <div class="row">
+        <button class="btn" id="pe-rotate">↻ 90° रोटेट</button>
+        <button class="btn" id="pe-flip">⇄ फ्लिप</button>
+        <button class="btn" id="pe-brush">🖌️ ब्रश: OFF</button>
+        <button class="btn" id="pe-reset">↺ रीसेट</button>
+        <button class="btn green" id="pe-dl-png">📥 PNG डाउनलोड</button>
+        <button class="btn blue" id="pe-dl-jpg">📥 JPG डाउनलोड</button>
+      </div>
+      <div class="stage"><canvas id="pe-canvas" style="cursor:crosshair;"></canvas></div>
+      <div class="status" id="pe-status"></div>
+    </div>
+
+    <!-- 4. VIDEO TRANSLATOR & LIVE DUBBING -->
+    <div class="pane" id="pane-vt">
+      <div class="grid">
+        <label class="field">वीडियो/ऑडियो चुनें<input type="file" id="vt-file" accept="video/*,audio/*" class="inp" /></label>
+        <label class="field">टारगेट भाषा
+          <select id="vt-lang" class="sel">
+            <option value="Hindi">हिन्दी (Hindi)</option>
+            <option value="Bhojpuri">भोजपुरी (Bhojpuri)</option>
+            <option value="Marathi">मराठी (Marathi)</option>
+            <option value="Bengali">बंगाली (Bengali)</option>
+            <option value="Tamil">तमिल (Tamil)</option>
+            <option value="Punjabi">पंजाबी (Punjabi)</option>
+            <option value="English">इंग्लिश (English)</option>
+          </select>
+        </label>
+      </div>
+      <button class="btn green" id="vt-start" style="width:100%;">⚡ वीडियो ट्रांसलेट और लाइव डब करें</button>
+      <div class="timer" id="vt-timer">
+        <div class="count" id="vt-count">00:30</div>
+        <div id="vt-status" style="font-size:13px;color:#cbd5e1;margin-top:4px;">तैयार...</div>
+        <div class="bar"><div class="fill" id="vt-fill"></div></div>
+      </div>
+      <div class="stage" id="vt-stage" style="display:none;">
+        <video id="vt-video" controls playsinline></video>
+        <div class="sub" id="vt-sub"></div>
+      </div>
+      <div class="row" id="vt-controls" style="display:none;">
+        <button class="btn active" id="vt-dub">🔊 AI डब आवाज़: ON</button>
+        <button class="btn active" id="vt-sub-btn">💬 सबटाइटल: ON</button>
+        <button class="btn" id="vt-srt">📥 सबटाइटल (.SRT)</button>
+        <button class="btn" id="vt-copy">📋 टेक्स्ट कॉपी</button>
+      </div>
+      <div class="log" id="vt-log"></div>
+    </div>
+  </div>
+
+  <script>
+    const LANG_DESC = {
+      Hindi: "Natural spoken Hindi (Devanagari script)",
+      Bhojpuri: "Natural spoken Bhojpuri (Devanagari script)",
+      Marathi: "Natural spoken Marathi (Devanagari script)",
+      Bengali: "Natural spoken Bengali (Bengali script)",
+      Tamil: "Natural spoken Tamil (Tamil script)",
+      Punjabi: "Natural spoken Punjabi (Gurmukhi script)",
+      English: "Natural clear English"
+    };
+    const LANG_VOICES = {
+      Hindi: "hi-IN", Bhojpuri: "hi-IN", Marathi: "mr-IN",
+      Bengali: "bn-IN", Tamil: "ta-IN", Punjabi: "pa-IN", English: "en-IN"
+    };
+
+    const keyInput = document.getElementById("groq-key");
+    keyInput.value = localStorage.getItem("studio_groq_key") || "";
+    document.getElementById("save-key").onclick = () => {
+      localStorage.setItem("studio_groq_key", keyInput.value.trim());
+      alert("Groq API Key सेव हो गई!");
+    };
+    function getGroqKey() { return (keyInput.value || localStorage.getItem("studio_groq_key") || "").trim(); }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("pane-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    // 1. VIDEO EDITOR
+    const veFile = document.getElementById("ve-file"), veVideo = document.getElementById("ve-video"),
+          veCanvas = document.getElementById("ve-canvas"), veEmpty = document.getElementById("ve-empty"),
+          veFilter = document.getElementById("ve-filter"), veRatio = document.getElementById("ve-ratio"),
+          veSpeed = document.getElementById("ve-speed"), veSpeedLbl = document.getElementById("ve-speed-lbl"),
+          veStart = document.getElementById("ve-start"), veEnd = document.getElementById("ve-end"),
+          veText = document.getElementById("ve-text"), veMute = document.getElementById("ve-mute"),
+          veExport = document.getElementById("ve-export"), veStatus = document.getElementById("ve-status");
+
+    veFile.onchange = () => {
+      const f = veFile.files && veFile.files[0]; if (!f) return;
+      veVideo.src = URL.createObjectURL(f); veVideo.style.display = "block"; veEmpty.style.display = "none";
+      veVideo.onloadedmetadata = () => { veEnd.value = Math.floor(veVideo.duration); veStatus.textContent = "वीडियो तैयार है (" + Math.round(veVideo.duration) + "s)"; };
+    };
+    veFilter.onchange = () => { veVideo.style.filter = veFilter.value; };
+    veSpeed.oninput = () => { veSpeedLbl.textContent = veSpeed.value + "x"; veVideo.playbackRate = parseFloat(veSpeed.value); };
+
+    veExport.onclick = async () => {
+      if (!veVideo.src) return alert("पहले वीडियो चुनें।");
+      veExport.disabled = true; veStatus.textContent = "वीडियो रेंडर हो रहा है...";
+      const st = Math.max(0, parseFloat(veStart.value) || 0);
+      const en = parseFloat(veEnd.value) > st ? Math.min(veVideo.duration, parseFloat(veEnd.value)) : veVideo.duration;
+      let cw = veVideo.videoWidth || 1280, ch = veVideo.videoHeight || 720;
+      if (veRatio.value === "16:9") { cw = 1280; ch = 720; }
+      else if (veRatio.value === "9:16") { cw = 720; ch = 1280; }
+      else if (veRatio.value === "1:1") { cw = 720; ch = 720; }
+      veCanvas.width = cw; veCanvas.height = ch;
+      const ctx = veCanvas.getContext("2d"), stream = veCanvas.captureStream(30);
+      if (veMute.value !== "1" && veVideo.captureStream) {
+        try { veVideo.captureStream().getAudioTracks().forEach(t => stream.addTrack(t)); } catch (e) {}
+      }
+      const chunks = [], rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm" });
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+        a.download = "edited-video.webm"; a.click();
+        veStatus.textContent = "✅ एडिटेड वीडियो डाउनलोड हो गया!"; veExport.disabled = false;
+      };
+      veVideo.muted = veMute.value === "1"; veVideo.currentTime = st; veVideo.playbackRate = parseFloat(veSpeed.value) || 1;
+      await veVideo.play(); rec.start();
+      function draw() {
+        if (veVideo.paused || veVideo.ended || veVideo.currentTime >= en) { veVideo.pause(); if (rec.state !== "inactive") rec.stop(); return; }
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cw, ch); ctx.filter = veFilter.value;
+        const sc = Math.max(cw / veVideo.videoWidth, ch / veVideo.videoHeight), dw = veVideo.videoWidth * sc, dh = veVideo.videoHeight * sc;
+        ctx.drawImage(veVideo, (cw - dw) / 2, (ch - dh) / 2, dw, dh); ctx.filter = "none";
+        const wm = veText.value.trim();
+        if (wm) {
+          ctx.font = `bold ${Math.round(cw * 0.04)}px system-ui`;
+          ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(20, ch - 68, ctx.measureText(wm).width + 28, 46);
+          ctx.fillStyle = "#fff"; ctx.fillText(wm, 34, ch - 36);
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    };
+
+    // 2. VIDEO CREATOR
+    const vcPhotos = document.getElementById("vc-photos"), vcMusic = document.getElementById("vc-music"),
+          vcSec = document.getElementById("vc-sec"), vcRatio = document.getElementById("vc-ratio"),
+          vcTitle = document.getElementById("vc-title"), vcCanvas = document.getElementById("vc-canvas"),
+          vcCreate = document.getElementById("vc-create"), vcStatus = document.getElementById("vc-status");
+
+    vcCreate.onclick = async () => {
+      const files = Array.from(vcPhotos.files || []); if (!files.length) return alert("कम से कम 1 फोटो चुनें।");
+      vcCreate.disabled = true; vcStatus.textContent = "वीडियो बन रहा है...";
+      const imgs = await Promise.all(files.map(f => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = URL.createObjectURL(f); })));
+      const [cw, ch] = vcRatio.value.split("x").map(Number);
+      vcCanvas.width = cw; vcCanvas.height = ch;
+      const ctx = vcCanvas.getContext("2d"), sec = Math.max(1, parseFloat(vcSec.value) || 3), stream = vcCanvas.captureStream(30);
+      let audioEl = null;
+      if (vcMusic.files && vcMusic.files[0]) {
+        try {
+          audioEl = new Audio(URL.createObjectURL(vcMusic.files[0]));
+          const actx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = actx.createMediaElementSource(audioEl), dest = actx.createMediaStreamDestination();
+          src.connect(dest); src.connect(actx.destination);
+          dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+          await audioEl.play();
+        } catch (e) {}
+      }
+      const chunks = [], rec = new MediaRecorder(stream, { mimeType: "video/webm" });
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        if (audioEl) audioEl.pause();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+        a.download = "created-video.webm"; a.click();
+        vcStatus.textContent = "✅ नया वीडियो डाउनलोड हो गया!"; vcCreate.disabled = false;
+      };
+      rec.start();
+      const totalMs = imgs.length * sec * 1000, t0 = performance.now();
+      function step(now) {
+        const el = now - t0; if (el >= totalMs) { rec.stop(); return; }
+        const idx = Math.min(imgs.length - 1, Math.floor(el / (sec * 1000)));
+        const prog = (el % (sec * 1000)) / (sec * 1000), im = imgs[idx];
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cw, ch);
+        const sc = Math.max(cw / im.width, ch / im.height) * (1 + prog * 0.12), dw = im.width * sc, dh = im.height * sc;
+        ctx.drawImage(im, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+        const title = vcTitle.value.trim();
+        if (title) {
+          ctx.font = `bold ${Math.round(cw * 0.05)}px system-ui`; ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(cw * 0.1, ch - 95, cw * 0.8, 60);
+          ctx.fillStyle = "#fff"; ctx.fillText(title, cw / 2, ch - 55); ctx.textAlign = "left";
+        }
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    };
+
+    // 3. PHOTO EDITOR + AI PHOTO CREATOR
+    const peCanvas = document.getElementById("pe-canvas"), peCtx = peCanvas.getContext("2d"),
+          peFile = document.getElementById("pe-file"), peBright = document.getElementById("pe-bright"),
+          peContrast = document.getElementById("pe-contrast"), peSat = document.getElementById("pe-sat"),
+          peBlur = document.getElementById("pe-blur"), pePreset = document.getElementById("pe-preset"),
+          peText = document.getElementById("pe-text"), peColor = document.getElementById("pe-color"),
+          peBrushBtn = document.getElementById("pe-brush"), peStatus = document.getElementById("pe-status");
+
+    let peImg = null, peRot = 0, peFlipX = 1, brushOn = false, drawing = false, strokes = [];
+    function renderPhoto() {
+      if (!peImg) return;
+      const sw = peRot % 180 !== 0, w = sw ? peImg.height : peImg.width, h = sw ? peImg.width : peImg.height;
+      const sc = Math.min(1, 1200 / Math.max(w, h));
+      peCanvas.width = Math.round(w * sc); peCanvas.height = Math.round(h * sc);
+      let ex = "";
+      if (pePreset.value === "cinematic") ex = "contrast(1.2) saturate(1.25)";
+      else if (pePreset.value === "bw") ex = "grayscale(1) contrast(1.15)";
+      else if (pePreset.value === "vintage") ex = "sepia(0.65) contrast(1.08)";
+      else if (pePreset.value === "vivid") ex = "saturate(1.6) contrast(1.1)";
+      else if (pePreset.value === "warm") ex = "sepia(0.3) saturate(1.3)";
+      peCtx.save();
+      peCtx.clearRect(0, 0, peCanvas.width, peCanvas.height);
+      peCtx.filter = `brightness(${peBright.value}%) contrast(${peContrast.value}%) saturate(${peSat.value}%) blur(${peBlur.value}px) ${ex}`;
+      peCtx.translate(peCanvas.width / 2, peCanvas.height / 2);
+      peCtx.rotate((peRot * Math.PI) / 180); peCtx.scale(peFlipX, 1);
+      peCtx.drawImage(peImg, (-peImg.width * sc) / 2, (-peImg.height * sc) / 2, peImg.width * sc, peImg.height * sc);
+      peCtx.restore();
+      peCtx.lineCap = "round";
+      strokes.forEach(s => {
+        if (s.pts.length < 2) return;
+        peCtx.strokeStyle = s.color; peCtx.lineWidth = 6; peCtx.beginPath();
+        peCtx.moveTo(s.pts[0].x, s.pts[0].y); s.pts.forEach(p => peCtx.lineTo(p.x, p.y)); peCtx.stroke();
+      });
+      const txt = peText.value.trim();
+      if (txt) {
+        peCtx.font = `bold ${Math.round(peCanvas.width * 0.06)}px system-ui`; peCtx.textAlign = "center";
+        peCtx.lineWidth = 4; peCtx.strokeStyle = "rgba(0,0,0,0.75)"; peCtx.strokeText(txt, peCanvas.width / 2, peCanvas.height - 36);
+        peCtx.fillStyle = peColor.value; peCtx.fillText(txt, peCanvas.width / 2, peCanvas.height - 36); peCtx.textAlign = "left";
+      }
+    }
+    function loadImg(url) {
+      const im = new Image(); im.crossOrigin = "anonymous";
+      im.onload = () => { peImg = im; peRot = 0; peFlipX = 1; strokes = []; renderPhoto(); peStatus.textContent = "✅ फोटो तैयार है!"; };
+      im.onerror = () => { peStatus.textContent = "⚠️ फोटो लोड नहीं हो सकी।"; };
+      im.src = url;
+    }
+    peFile.onchange = () => { const f = peFile.files && peFile.files[0]; if (f) loadImg(URL.createObjectURL(f)); };
+    [peBright, peContrast, peSat, peBlur, pePreset, peText, peColor].forEach(el => el.addEventListener("input", renderPhoto));
+    document.getElementById("pe-rotate").onclick = () => { peRot = (peRot + 90) % 360; renderPhoto(); };
+    document.getElementById("pe-flip").onclick = () => { peFlipX *= -1; renderPhoto(); };
+    peBrushBtn.onclick = () => { brushOn = !brushOn; peBrushBtn.classList.toggle("active", brushOn); peBrushBtn.textContent = brushOn ? "🖌️ ब्रश: ON" : "🖌️ ब्रश: OFF"; };
+    document.getElementById("pe-reset").onclick = () => { peBright.value = 100; peContrast.value = 100; peSat.value = 100; peBlur.value = 0; pePreset.value = "none"; peText.value = ""; peRot = 0; peFlipX = 1; strokes = []; renderPhoto(); };
+    const cPos = e => { const r = peCanvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * (peCanvas.width / r.width), y: (e.clientY - r.top) * (peCanvas.height / r.height) }; };
+    peCanvas.onpointerdown = e => { if (!brushOn || !peImg) return; drawing = true; strokes.push({ color: peColor.value, pts: [cPos(e)] }); };
+    peCanvas.onpointermove = e => { if (!drawing) return; strokes[strokes.length - 1].pts.push(cPos(e)); renderPhoto(); };
+    window.addEventListener("pointerup", () => { drawing = false; });
+    document.getElementById("pe-dl-png").onclick = () => { if (!peImg) return; const a = document.createElement("a"); a.href = peCanvas.toDataURL("image/png"); a.download = "ai-photo.png"; a.click(); };
+    document.getElementById("pe-dl-jpg").onclick = () => { if (!peImg) return; const a = document.createElement("a"); a.href = peCanvas.toDataURL("image/jpeg", 0.94); a.download = "ai-photo.jpg"; a.click(); };
+
+    document.getElementById("pe-ai-gen").onclick = async () => {
+      const raw = document.getElementById("pe-ai-prompt").value.trim();
+      const style = document.getElementById("pe-ai-style").value;
+      const [w, h] = document.getElementById("pe-ai-ratio").value.split("x");
+      if (!raw) return alert("कृपया प्रॉम्प्ट लिखें।");
+      peStatus.textContent = "🪄 AI फोटो बन रही है...";
+      let finalPrompt = `${raw}, ${style}, ultra detailed, sharp focus`;
+      const gk = getGroqKey();
+      if (gk) {
+        try {
+          const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gk, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "llama-3.1-8b-instant", temperature: 0.6,
+              messages: [
+                { role: "system", content: "Convert the Hindi/Hinglish/English idea into one vivid English image prompt (max 30 words). Return only the prompt." },
+                { role: "user", content: `${raw} | Style: ${style}` }
+              ]
+            })
+          });
+          if (r.ok) { const d = await r.json(); finalPrompt = d.choices[0].message.content.trim() || finalPrompt; }
+        } catch (e) {}
+      }
+      loadImg(`https://image.pollinations.ai/prompt/${encodeURIComponent(finalPrompt)}?width=${w}&height=${h}&nologo=true`);
+    };
+
+    // 4. VIDEO TRANSLATOR & LIVE DUBBING (DIRECT GROQ API — NO BACKEND NEEDED)
+    const vtFile = document.getElementById("vt-file"), vtLang = document.getElementById("vt-lang"),
+          vtStart = document.getElementById("vt-start"), vtTimer = document.getElementById("vt-timer"),
+          vtCount = document.getElementById("vt-count"), vtStatus = document.getElementById("vt-status"),
+          vtFill = document.getElementById("vt-fill"), vtStage = document.getElementById("vt-stage"),
+          vtVideo = document.getElementById("vt-video"), vtSub = document.getElementById("vt-sub"),
+          vtControls = document.getElementById("vt-controls"), vtDubBtn = document.getElementById("vt-dub"),
+          vtSubBtn = document.getElementById("vt-sub-btn"), vtLog = document.getElementById("vt-log");
+
+    let vtSegs = [], vtDubOn = true, vtSubOn = true, vtLastSpoken = -1, vtTimerId = null;
+    vtFile.onchange = () => { const f = vtFile.files && vtFile.files[0]; if (!f) return; vtVideo.src = URL.createObjectURL(f); vtStage.style.display = "flex"; };
+    vtDubBtn.onclick = () => { vtDubOn = !vtDubOn; vtDubBtn.classList.toggle("active", vtDubOn); vtDubBtn.textContent = vtDubOn ? "🔊 AI डब आवाज़: ON" : "🔉 असली आवाज़: ON"; vtVideo.muted = vtDubOn; if (!vtDubOn && "speechSynthesis" in window) window.speechSynthesis.cancel(); };
+    vtSubBtn.onclick = () => { vtSubOn = !vtSubOn; vtSubBtn.classList.toggle("active", vtSubOn); vtSubBtn.textContent = vtSubOn ? "💬 सबटाइटल: ON" : "💬 सबटाइटल: OFF"; if (!vtSubOn) vtSub.style.display = "none"; };
+
+    function encodeWav(buf, st, en, rate) {
+      const sr = buf.sampleRate, s0 = Math.floor(st * sr), e0 = Math.min(buf.length, Math.floor(en * sr)), ratio = sr / rate;
+      const len = Math.max(1, Math.floor((e0 - s0) / ratio)), c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
+      const ab = new ArrayBuffer(44 + len * 2), v = new DataView(ab), ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); ws(8, "WAVE"); ws(12, "fmt ");
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true);
+      v.setUint16(34, 16, true); ws(36, "data"); v.setUint32(40, len * 2, true);
+      let off = 44;
+      for (let i = 0; i < len; i++) {
+        const idx = s0 + Math.floor(i * ratio);
+        let smp = c1 ? (c0[idx] + c1[idx]) * 0.5 : c0[idx];
+        smp = Math.max(-1, Math.min(1, smp || 0));
+        v.setInt16(off, smp < 0 ? smp * 0x8000 : smp * 0x7fff, true); off += 2;
+      }
+      return new Blob([ab], { type: "audio/wav" });
+    }
+    function toSrt(sec) {
+      const ms = Math.floor((sec % 1) * 1000), t = Math.floor(sec);
+      return `${String(Math.floor(t / 3600)).padStart(2,"0")}:${String(Math.floor(t / 60) % 60).padStart(2,"0")}:${String(t % 60).padStart(2,"0")},${String(ms).padStart(3,"0")}`;
+    }
+
+    vtVideo.addEventListener("timeupdate", () => {
+      if (!vtSegs.length) return;
+      const t = vtVideo.currentTime, idx = vtSegs.findIndex(s => t >= s.start && t <= s.end + 0.35);
+      if (idx === -1) { vtSub.style.display = "none"; return; }
+      const seg = vtSegs[idx];
+      if (vtSubOn) { vtSub.textContent = seg.text; vtSub.style.display = "block"; }
+      if (vtDubOn && !vtVideo.paused && idx !== vtLastSpoken) {
+        vtLastSpoken = idx;
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(seg.text);
+          u.lang = LANG_VOICES[vtLang.value] || "hi-IN";
+          const est = Math.max(1.5, seg.text.length / 13);
+          u.rate = Math.min(1.45, Math.max(0.95, est / Math.max(1.8, seg.end - seg.start)));
+          window.speechSynthesis.speak(u);
+        }
+      }
+    });
+    vtVideo.addEventListener("pause", () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); });
+    vtVideo.addEventListener("seeked", () => { vtLastSpoken = -1; });
+    vtVideo.addEventListener("play", () => { vtVideo.muted = vtDubOn; vtLastSpoken = -1; });
+
+    document.getElementById("vt-srt").onclick = () => {
+      const srt = vtSegs.map((s, i) => `${i + 1}\n${toSrt(s.start)} --> ${toSrt(s.end)}\n${s.text}\n`).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([srt], { type: "text/plain;charset=utf-8" }));
+      a.download = `translated-${vtLang.value}.srt`; a.click();
+    };
+    document.getElementById("vt-copy").onclick = () => { navigator.clipboard.writeText(vtSegs.map(s => s.text).join("\n")); };
+
+    async function processGroqChunk(blob, offsetSec, langKey, groqKey) {
+      const fd = new FormData();
+      fd.append("file", blob, "chunk.wav");
+      fd.append("model", "whisper-large-v3-turbo");
+      fd.append("response_format", "verbose_json");
+      const wRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST", headers: { Authorization: "Bearer " + groqKey }, body: fd
+      });
+      if (!wRes.ok) throw new Error("Whisper Error: " + (await wRes.text()).slice(0, 120));
+      const wJson = await wRes.json();
+      const raw = wJson.segments && wJson.segments.length ? wJson.segments : (wJson.text ? [{ start: 0, end: 5, text: wJson.text }] : []);
+      const merged = [];
+      for (const s of raw) {
+        const txt = (s.text || "").trim(); if (!txt) continue;
+        const st = Number(s.start || 0) + offsetSec, en = Number(s.end || st + 2.5) + offsetSec;
+        if (merged.length && (en - merged[merged.length - 1].start <= 7.5) && (merged[merged.length - 1].orig.length + txt.length < 150)) {
+          merged[merged.length - 1].end = Number(en.toFixed(2));
+          merged[merged.length - 1].orig += " " + txt;
+        } else {
+          merged.push({ start: Number(st.toFixed(2)), end: Number(en.toFixed(2)), orig: txt });
+        }
+      }
+      if (!merged.length) return [];
+
+      const items = merged.map((m, i) => ({ i, t: m.orig }));
+      const prompt = `Translate every item into ${LANG_DESC[langKey] || langKey} for video voice-over dubbing. Keep it natural and concise. Return ONLY valid JSON with key "items" containing objects with exact "i" and translated "t".\n` + JSON.stringify(items);
+      let map = {};
+      for (const model of ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]) {
+        const tRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model, temperature: 0.2, response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: "You are an expert video dubbing translator. Output strictly JSON." },
+              { role: "user", content: prompt }
+            ]
+          })
+        });
+        if (tRes.ok) {
+          try {
+            const parsed = JSON.parse((await tRes.json()).choices[0].message.content);
+            for (const row of (parsed.items || parsed.translations || [])) map[Number(row.i)] = String(row.t || "").trim();
+            break;
+          } catch (e) {}
+        }
+      }
+      return merged.map((m, i) => ({ start: m.start, end: m.end, orig: m.orig, text: map[i] || m.orig }));
+    }
+
+    vtStart.onclick = async () => {
+      const f = vtFile.files && vtFile.files[0], gk = getGroqKey();
+      if (!f) return alert("पहले वीडियो चुनें।");
+      if (!gk) return alert("कृपया सबसे ऊपर अपनी फ्री Groq API Key (gsk_...) पेस्ट करके सेव करें।");
+      vtStart.disabled = true; vtTimer.style.display = "block"; vtControls.style.display = "none"; vtLog.style.display = "none";
+      vtSegs = []; let left = 30; vtCount.textContent = "00:30"; vtFill.style.width = "10%";
+      vtStatus.textContent = "वीडियो से हल्का ऑडियो निकाला जा रहा है...";
+      clearInterval(vtTimerId);
+      vtTimerId = setInterval(() => {
+        if (left > 0) { left--; vtCount.textContent = `00:${String(left).padStart(2,"0")}`; }
+        else vtCount.textContent = "लगभग तैयार...";
+      }, 1000);
+      try {
+        const actx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await actx.decodeAudioData(await f.arrayBuffer());
+        try { await actx.close(); } catch (e) {}
+        const chunks = [];
+        for (let st = 0; st < decoded.duration; st += 240) chunks.push({ start: st, end: Math.min(decoded.duration, st + 240) });
+        vtFill.style.width = "30%";
+        vtStatus.textContent = `${vtLang.value} में सुपर-फ़ास्ट AI ट्रांसलेशन (${chunks.length} हिस्सा)...`;
+        const results = new Array(chunks.length); let done = 0;
+        async function run(i) {
+          results[i] = await processGroqChunk(encodeWav(decoded, chunks[i].start, chunks[i].end, 11025), chunks[i].start, vtLang.value, gk);
+          done++; vtFill.style.width = `${30 + Math.round((done / chunks.length) * 65)}%`;
+        }
+        for (let i = 0; i < chunks.length; i += 2) {
+          const b = [run(i)]; if (i + 1 < chunks.length) b.push(run(i + 1)); await Promise.all(b);
+        }
+        vtSegs = results.flat().sort((a, b) => a.start - b.start);
+        clearInterval(vtTimerId); vtFill.style.width = "100%"; vtCount.textContent = "✅ तैयार है!";
+        vtStatus.textContent = `${vtSegs.length} डायलॉग डब हो गए — अब वीडियो प्ले करें!`;
+        vtControls.style.display = "flex"; vtLog.style.display = "block";
+        vtLog.innerHTML = vtSegs.map(s => `<div><b>[${toSrt(s.start).slice(3,8)}]</b> ${s.text}</div>`).join("");
+        vtVideo.muted = vtDubOn; vtVideo.currentTime = 0; vtVideo.play().catch(() => {});
+      } catch (err) {
+        clearInterval(vtTimerId); vtCount.textContent = "⚠️ एरर"; vtStatus.textContent = err.message;
+      } finally { vtStart.disabled = false; }
+    };
+  </script>
+</body>
+</html>
