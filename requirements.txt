@@ -7,3 +7,7 @@ psutil
 python-multipart
 keyring
 edge-tts
+google-auth
+google-auth-oauthlib
+google-api-python-client
+reportlab
