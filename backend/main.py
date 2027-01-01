@@ -1067,3 +1067,75 @@ app.include_router(_chr.router)
 
 import master_skills_router as _mskr
 app.include_router(_mskr.router)
+
+
+# === SKILLS_OFFICE_MOUNT ===
+try:
+    import skills_office_router as _sor
+    app.include_router(_sor.router)
+except Exception as _e:
+    print("Skills/Office router mount warning:", _e)
+
+
+# === EMPLOYEE_WORK_HUD_MOUNT ===
+try:
+    import employee_work_hud_router as _ewhr
+    app.include_router(_ewhr.router)
+except Exception as _e:
+    print("Work HUD router mount warning:", _e)
+
+
+# === CREATIVE_STUDIO_MOUNT ===
+try:
+    import creative_studio_router as _csr
+    app.include_router(_csr.router)
+except Exception as _e:
+    print("Creative Studio mount warning:", _e)
+
+
+# === HUMAN_BRAIN_MOUNT ===
+try:
+    import human_brain_router as _hbr
+    app.include_router(_hbr.router)
+except Exception as _e:
+    print("Human Brain mount warning:", _e)
+
+
+# === SMART_CHAT_MOUNT ===
+try:
+    import smart_chat_router as _scr
+    app.include_router(_scr.router)
+except Exception as _e:
+    print("Smart Chat mount warning:", _e)
+
+
+# === EMPLOYEE_TOOLS_ENGINE_MOUNT ===
+try:
+    import employee_tools_engine as _ete
+    app.include_router(_ete.router)
+except Exception as _e:
+    print("Employee Tools Engine mount warning:", _e)
+
+
+# === FILE_CHAT_MOUNT ===
+try:
+    import file_chat_router as _fcr
+    app.include_router(_fcr.router)
+except Exception as _e:
+    print("File Chat mount warning:", _e)
+
+
+# === GAUTAM_WHATSAPP_HUB_MOUNT ===
+try:
+    import gautam_whatsapp_hub as _gwh
+    app.include_router(_gwh.router)
+except Exception as _e:
+    print("Gautam WhatsApp Hub mount warning:", _e)
+
+
+# === TELEGRAM_CEO_BOT_MOUNT ===
+try:
+    import telegram_ceo_bot as _tgb
+    app.include_router(_tgb.router)
+except Exception as _e:
+    print("Telegram Bot mount warning:", _e)
