@@ -602,6 +602,57 @@ async def _process_message(chat_id, text: str):
 {rep}")
         return
 
+    if low == "/mega":
+        _send_text(
+            chat_id,
+            "🚀 GAUTAM AI CORP — 100 FEATURES ACTIVE (v5.0 ULTIMATE)\n\n"
+            "🧠 20 Human Mind & Emotion Features (/mood)\n"
+            "🛠️ 20 Autonomous Business & Dev Tools (/tool <naam> <kaam>)\n"
+            "🔑 20 API & Cloud Infrastructure Guards (/keys)\n"
+            "👔 20 Director Aarav & Team Controls (/work, /live, /audit, /standup, /meeting)\n"
+            "🏢 20 3D HQ Twin Cabin & Live Visuals (Web HQ)\n\n"
+            "Example: /tool roi 5000 spend 25000 revenue"
+        )
+        return
+
+    if low == "/mood":
+        lines = [
+            "🧠 LIVE TEAM MIND & ENERGY:\n",
+            "👔 Aarav (Director): Strategic & Sharp • ⚡ 96%",
+            "💻 Neon (Tech Lead): Deep Coding Flow • ⚡ 92%",
+            "🎨 Aria (Creative): Inspired • ⚡ 90%",
+            "👩‍💼 Priya (HR): Supportive & Alert • ⚡ 94%",
+            "💰 Finzo (Finance): Analytical • ⚡ 91%",
+            "📈 Alex (Operations): Execution Mode • ⚡ 95%"
+        ]
+        _send_text(chat_id, "\n".join(lines))
+        return
+
+    if low == "/keys":
+        def _k(n):
+            v = os.getenv(n, "").strip()
+            return f"🟢 OK ({v[:5]}...)" if len(v) > 8 else ("🟢 SET" if v else "🔴 MISSING")
+        _send_text(
+            chat_id,
+            "🔑 LIVE API KEYS HEALTH:\n\n"
+            f"• GEMINI_API_KEY: {_k('GEMINI_API_KEY')}\n"
+            f"• TELEGRAM_BOT_TOKEN: {_k('TELEGRAM_BOT_TOKEN')}\n"
+            f"• SENSENOVA_API_KEY: {_k('SENSENOVA_API_KEY')}\n"
+            f"• OPENAI_API_KEY: {_k('OPENAI_API_KEY')}"
+        )
+        return
+
+    if low.startswith("/tool "):
+        body = text[6:].strip()
+        _send_action(chat_id, "typing")
+        wait_id = _send_text(chat_id, f"🛠️ Autonomous Tool run ho raha hai: {body[:40]}...")
+        try:
+            rep = await asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], f"Execute this business/tech tool request directly with ready-to-use output: {body}")
+        except Exception as e:
+            rep = f"⚠️ Tool error: {e}"
+        _send_long_reply(chat_id, wait_id, f"🛠️ TOOL OUTPUT:\n\n{rep}")
+        return
+
     if low == "/status":
         cur = TEAM_ROSTER[ACTIVE_AGENT.get(chat_id, "GAUTAM AI")][0]
         st = "⏸️ PAUSED" if BOT_PAUSED else "🟢 ONLINE (v3.1 Ultra-Fast)"

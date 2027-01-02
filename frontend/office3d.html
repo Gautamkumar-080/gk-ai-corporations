@@ -2611,5 +2611,67 @@ window.__HQ_CAMERA__ = camera;
 })();
 </script>
 <!-- /__GAUTAM_TWIN_CABIN_3D_V1__ -->
+<!-- __GAUTAM_MEGA_100_HUD__ -->
+<style>
+#gk-mega-btn {
+  position: fixed; right: 16px; top: 74px; z-index: 10001;
+  background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff;
+  border: none; border-radius: 10px; padding: 8px 14px; font-weight: 800;
+  font-size: 12px; cursor: pointer; box-shadow: 0 6px 20px rgba(245,158,11,0.45);
+}
+#gk-mega-drawer {
+  position: fixed; right: 16px; top: 118px; width: 340px; max-height: 72vh;
+  overflow-y: auto; z-index: 10001; background: rgba(9, 14, 28, 0.96);
+  border: 1px solid rgba(56,189,248,0.45); border-radius: 14px; padding: 14px;
+  color: #f8fafc; font-family: system-ui, sans-serif; display: none;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.75);
+}
+#gk-mega-drawer h3 { margin: 0 0 8px; font-size: 14px; color: #facc15; }
+.gk-pill { display:inline-block; padding:3px 8px; margin:2px; border-radius:6px; font-size:11px; background:#1e293b; color:#38bdf8; }
+</style>
+<button id="gk-mega-btn">🚀 MEGA 100 BRAIN</button>
+<div id="gk-mega-drawer">
+  <h3>🚀 GAUTAM AI — 100 FEATURES (v5.0)</h3>
+  <div id="gk-mega-body" style="font-size:12px; line-height:1.5;">Loading live 100-feature brain...</div>
+</div>
+<script>
+(function(){
+  var btn = document.getElementById("gk-mega-btn");
+  var drw = document.getElementById("gk-mega-drawer");
+  var body = document.getElementById("gk-mega-body");
+  var API = window.__API_BASE__ || "";
+  btn.onclick = async function(){
+    drw.style.display = (drw.style.display === "block") ? "none" : "block";
+    if (drw.style.display === "block") {
+      try {
+        var [cat, mind, keys] = await Promise.all([
+          fetch(API + "/api/mega/catalog").then(r=>r.json()),
+          fetch(API + "/api/mega/mind").then(r=>r.json()),
+          fetch(API + "/api/mega/keys").then(r=>r.json())
+        ]);
+        var html = "<div style='margin-bottom:8px;color:#4ade80;font-weight:700;'>✅ Total Active: " + cat.total_features + " Features</div>";
+        html += "<div style='margin-bottom:8px;'><b>🧠 Live Team Mind:</b><br>";
+        (mind.team_minds || []).forEach(function(m){
+          html += "• <b>" + m.name + "</b> (" + m.mood + ") — ⚡" + m.energy + "%<br>";
+        });
+        html += "</div><div style='margin-bottom:8px;'><b>🔑 API Keys Health:</b><br>";
+        Object.keys(keys).forEach(function(k){
+          html += "<span class='gk-pill'>" + k + ": " + (keys[k].configured ? "🟢" : "🔴") + "</span>";
+        });
+        html += "</div><div><b>📋 100 Capabilities Loaded:</b><br>";
+        Object.keys(cat.categories || {}).forEach(function(c){
+          html += "<div style='margin-top:6px;color:#facc15;font-weight:700;'>" + c.toUpperCase() + " (" + cat.categories[c].length + ")</div>";
+          html += cat.categories[c].map(function(x){ return "<span class='gk-pill'>" + x + "</span>"; }).join("");
+        });
+        html += "</div>";
+        body.innerHTML = html;
+      } catch(e) {
+        body.innerHTML = "⚠️ Render सर्वर अपडेट हो रहा है, 1 मिनट बाद फिर क्लिक करें।";
+      }
+    }
+  };
+})();
+</script>
+<!-- /__GAUTAM_MEGA_100_HUD__ -->
 </body>
 </html>

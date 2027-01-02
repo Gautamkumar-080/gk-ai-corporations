@@ -1151,3 +1151,15 @@ try:
     print("[OK] Telegram CEO Webhook Router (/api/telegram/webhook) mounted!")
 except Exception as _tg_e:
     print("[WARN] Telegram Router mount failed:", _tg_e)
+
+
+# __GAUTAM_MEGA_100_WIRE__
+try:
+    try:
+        from backend.mega_100_brain import router as _gk_mega_router
+    except Exception:
+        from mega_100_brain import router as _gk_mega_router
+    app.include_router(_gk_mega_router)
+    print("[OK] Mega 100 Brain Router (/api/mega/*) mounted!")
+except Exception as _me:
+    print("[WARN] Mega 100 Router mount failed:", _me)
