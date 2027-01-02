@@ -1,3 +1,4 @@
+from unlimited_ai_engine import ask_unlimited_ai
 import os
 import re
 import json
@@ -293,7 +294,7 @@ def _fast_gemini_call(sys_prompt: str, history_list: list, user_text: str) -> st
         convo = [types.Content(role=("user" if h.get("role") == "user" else "model"), parts=[types.Part.from_text(text=h.get("content", ""))]) for h in history_list[-8:]]
         convo.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
         resp = client.models.generate_content(
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             contents=convo,
             config=types.GenerateContentConfig(system_instruction=sys_prompt, max_output_tokens=2048, temperature=0.7)
         )

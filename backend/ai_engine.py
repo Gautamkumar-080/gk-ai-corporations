@@ -198,7 +198,7 @@ def _discover_models_sync(api_key: str, api_ver: str):
     except Exception:
         pass
     found.sort(key=_model_rank, reverse=True)
-    for fb in ("gemini-3-flash-preview", "gemini-2.5-flash-lite", "gemini-2.5-pro"):
+    for fb in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-pro"):
         if fb not in found:
             found.append(fb)
     _DISCOVERED_MODELS[ck] = found
