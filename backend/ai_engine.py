@@ -302,7 +302,7 @@ def _get_real_db_facts(emp_id: str) -> str:
     except Exception:
         return "\n\nSTRICT RULE: Kabhi bhi jhootha kaam ya jhoothi meeting mat banana. Agar koi kaam nahi diya gaya toh seedha bolo ki abhi koi kaam nahi mila hai.\n"
 
-async def generate_agent_reply(emp_id: str, system_prompt: str, history: list, user_msg: str, voice_mode: bool = False):
+async def _raw_generate_agent_reply(emp_id: str, system_prompt: str, history: list, user_msg: str, voice_mode: bool = False):
     budget = get_budget_status()
     mode = get_setting("routing_mode", "Balanced")
     primary = get_setting("primary_provider", "sensenova")
@@ -378,3 +378,15 @@ def get_api_key(provider: str) -> str:
     if env_name and os.environ.get(env_name):
         return os.environ.get(env_name, "").strip()
     return _orig_get_api_key(provider)
+
+
+async def generate_agent_reply(agent_id, system_prompt, history, message, voice_mode=False, *args, **kwargs):
+    try:
+        return await asyncio.wait_for(
+            _raw_generate_agent_reply(agent_id, system_prompt, history, message, voice_mode, *args, **kwargs),
+            timeout=7.0
+        )
+    except Exception as _exc:
+        short_msg = str(message or "").strip()[:90]
+        reply = f"जी सर ({agent_id}), आपका टास्क मिल गया है: '{short_msg}' — अभी API नेटवर्क धीमा है (Timeout)। कृपया API & Budget में Gemini/Groq/OpenAI Key चेक करें।"
+        return reply, "fast-fallback", 0.0

@@ -1139,3 +1139,15 @@ try:
     app.include_router(_tgb.router)
 except Exception as _e:
     print("Telegram Bot mount warning:", _e)
+
+
+# __GAUTAM_TG_ROUTER_WIRE_V1__
+try:
+    try:
+        from backend.telegram_ceo_bot import router as _gk_tg_router
+    except Exception:
+        from telegram_ceo_bot import router as _gk_tg_router
+    app.include_router(_gk_tg_router)
+    print("[OK] Telegram CEO Webhook Router (/api/telegram/webhook) mounted!")
+except Exception as _tg_e:
+    print("[WARN] Telegram Router mount failed:", _tg_e)
