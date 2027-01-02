@@ -1,8 +1,91 @@
+import os
+import re
+import time
+import asyncio
+import requests
+from collections import deque
+from fastapi import APIRouter, Request
 
-# __SMART_AUTO_IMAGE_V1__
-import os as _os, re as _re, requests as _req
+router = APIRouter()
 
-def _gk_is_image_request(txt: str) -> bool:
+# Chat Memory (last 10 turns per chat_id) & Owner Lock
+CHAT_MEMORY = {}
+OWNER_CHAT_ID = os.getenv("TELEGRAM_OWNER_ID", "").strip()
+BOT_PAUSED = False
+
+def _token() -> str:
+    return os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+
+def _tg_api(method: str, payload: dict = None, files: dict = None, timeout: int = 25):
+    tok = _token()
+    if not tok:
+        return None
+    url = f"https://api.telegram.org/bot{tok}/{method}"
+    try:
+        if files:
+            r = requests.post(url, data=payload or {}, files=files, timeout=timeout)
+        else:
+            r = requests.post(url, json=payload or {}, timeout=timeout)
+        return r.json()
+    except Exception as e:
+        print(f"TG API error ({method}):", e)
+        return None
+
+def _send_action(chat_id, action: str = "typing"):
+    _tg_api("sendChatAction", {"chat_id": chat_id, "action": action}, timeout=5)
+
+def _send_text(chat_id, text: str, reply_markup: dict = None):
+    payload = {"chat_id": chat_id, "text": text[:4000]}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    res = _tg_api("sendMessage", payload)
+    if res and res.get("ok"):
+        return res["result"]["message_id"]
+    return None
+
+def _edit_text(chat_id, message_id: int, text: str):
+    if not message_id:
+        _send_text(chat_id, text)
+        return
+    res = _tg_api("editMessageText", {
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "text": text[:4000]
+    })
+    if not (res and res.get("ok")):
+        _send_text(chat_id, text)
+
+def _delete_msg(chat_id, message_id: int):
+    if message_id:
+        _tg_api("deleteMessage", {"chat_id": chat_id, "message_id": message_id}, timeout=5)
+
+def _send_photo(chat_id, file_path: str, caption: str = "") -> bool:
+    if not file_path or not os.path.exists(file_path):
+        return False
+    _send_action(chat_id, "upload_photo")
+    with open(file_path, "rb") as f:
+        res = _tg_api("sendPhoto", {"chat_id": chat_id, "caption": caption[:900]}, files={"photo": f}, timeout=40)
+    return bool(res and res.get("ok"))
+
+def _send_doc(chat_id, file_path: str, caption: str = "") -> bool:
+    if not file_path or not os.path.exists(file_path):
+        return False
+    _send_action(chat_id, "upload_document")
+    with open(file_path, "rb") as f:
+        res = _tg_api("sendDocument", {"chat_id": chat_id, "caption": caption[:900]}, files={"document": f}, timeout=40)
+    return bool(res and res.get("ok"))
+
+def _quick_keyboard():
+    return {
+        "keyboard": [
+            [{"text": "📊 /status"}, {"text": "🎨 /thumb New Video 2027"}],
+            [{"text": "📄 /pdf Daily Report"}, {"text": "🧹 /clear"}]
+        ],
+        "resize_keyboard": True,
+        "one_time_keyboard": False
+    }
+
+def _is_image_request(txt: str) -> bool:
     t = (txt or "").lower()
     if t.startswith("/"):
         return False
@@ -10,128 +93,218 @@ def _gk_is_image_request(txt: str) -> bool:
     act_words = ["bana", "banao", "create", "generate", "make", "de", "do", "बना", "बनाओ", "दो", "चाहिए"]
     return any(w in t for w in img_words) and (any(a in t for a in act_words) or len(t.split()) <= 5)
 
-def _gk_send_photo_file(chat_id, file_path: str, caption: str = ""):
-    tok = _os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    if not tok or not file_path or not _os.path.exists(file_path):
-        return False
-    url = f"https://api.telegram.org/bot{tok}/sendPhoto"
-    with open(file_path, "rb") as img:
-        r = _req.post(url, data={"chat_id": chat_id, "caption": caption[:900]}, files={"photo": img}, timeout=30)
-    return r.ok
-
-def _gk_auto_make_image(prompt: str) -> str:
-    # 1. Try existing employee_tools_engine thumbnail generator
+def _generate_hd_thumbnail(title_text: str) -> str:
+    # 1. Try existing engine first
     try:
         import employee_tools_engine as ete
         if hasattr(ete, "create_thumbnail"):
-            res = ete.create_thumbnail(prompt)
-            if isinstance(res, dict) and res.get("path") and _os.path.exists(res["path"]):
-                return res["path"]
-            if isinstance(res, str) and _os.path.exists(res):
+            res = ete.create_thumbnail(title_text)
+            if isinstance(res, dict):
+                p = res.get("path") or res.get("file") or ""
+                if p and os.path.exists(p):
+                    return p
+                if p and os.path.exists(os.path.join("workspace", p)):
+                    return os.path.join("workspace", p)
+            elif isinstance(res, str) and os.path.exists(res):
                 return res
-    except Exception:
-        pass
-    # 2. Clean Pillow HD Thumbnail Fallback (always works 100%)
+    except Exception as e:
+        print("ete thumbnail fallback:", e)
+
+    # 2. Built-in HD 1280x720 Pillow Generator (100% reliable)
     from PIL import Image, ImageDraw, ImageFont
-    out_dir = _os.path.join("workspace", "thumbnails")
-    _os.makedirs(out_dir, exist_ok=True)
-    out_path = _os.path.join(out_dir, f"auto_thumb_{abs(hash(prompt)) % 100000}.png")
-    img = Image.new("RGB", (1280, 720), (15, 23, 42))
+    out_dir = os.path.join("workspace", "thumbnails")
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, f"thumb_{int(time.time())}.png")
+
+    img = Image.new("RGB", (1280, 720), (12, 18, 34))
     draw = ImageDraw.Draw(img)
     for y in range(720):
-        c = int(15 + (y / 720) * 35)
-        draw.line([(0, y), (1280, y)], fill=(c, 20, 60 + int((y / 720) * 40)))
-    draw.rectangle([(40, 40), (1240, 680)], outline=(56, 189, 248), width=6)
-    clean_title = _re.sub(r"(?i)(ak|ek|yt|youtube|thumbnail|image|photo|bana\s*ke\s*do|banao|create|generate|please|pls)", "", prompt).strip()
-    if not clean_title:
-        clean_title = "GAUTAM AI CORPORATION"
+        r = int(12 + (y / 720) * 35)
+        g = int(18 + (y / 720) * 15)
+        b = int(45 + (y / 720) * 75)
+        draw.line([(0, y), (1280, y)], fill=(r, g, b))
+
+    # Neon border & badge
+    draw.rectangle([(36, 36), (1244, 684)], outline=(56, 189, 248), width=8)
+    draw.rectangle([(80, 85), (460, 145)], fill=(239, 68, 68))
+
+    clean = re.sub(r"(?i)(^/thumb|ak|ek|yt|youtube|thumbnail|image|photo|bana\s*ke\s*do|banao|create|generate|please|pls)", "", title_text).strip()
+    if not clean:
+        clean = "GAUTAM AI CORPORATION"
+
     try:
-        font_big = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 64)
-        font_sm = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 34)
+        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
+        font_big = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
+        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 34)
     except Exception:
-        font_big = ImageFont.load_default()
-        font_sm = ImageFont.load_default()
-    draw.text((90, 120), "GAUTAM AI STUDIO", fill=(56, 189, 248), font=font_sm)
-    draw.text((90, 260), clean_title[:36].upper(), fill=(255, 255, 255), font=font_big)
-    draw.text((90, 560), "Generated 24x7 by Gautam AI Super-Brain", fill=(148, 163, 184), font=font_sm)
+        font_badge = font_big = font_sub = ImageFont.load_default()
+
+    draw.text((105, 97), "GAUTAM AI STUDIO", fill=(255, 255, 255), font=font_badge)
+
+    # Wrap title into 2 lines
+    words = clean.upper().split()
+    line1, line2 = "", ""
+    for w in words:
+        if len(line1) + len(w) <= 20:
+            line1 = (line1 + " " + w).strip()
+        else:
+            line2 = (line2 + " " + w).strip()
+
+    draw.text((85, 230), line1[:24], fill=(255, 255, 255), font=font_big)
+    if line2:
+        draw.text((85, 330), line2[:24], fill=(250, 204, 21), font=font_big)
+
+    draw.text((85, 580), "Generated 24x7 by Gautam AI Super-Brain", fill=(148, 163, 184), font=font_sub)
     img.save(out_path)
     return out_path
 
-# -*- coding: utf-8 -*-
-import os, json, urllib.request
-from pathlib import Path
-from fastapi import APIRouter, Request
+def _generate_pdf(title_text: str) -> str:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    out_dir = os.path.join("workspace", "reports")
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, f"report_{int(time.time())}.pdf")
+    c = canvas.Canvas(out_path, pagesize=A4)
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(50, 780, "GAUTAM AI CORPORATION — REPORT")
+    c.setFont("Helvetica", 14)
+    c.drawString(50, 740, f"Topic: {title_text[:70]}")
+    c.setFont("Helvetica", 11)
+    c.drawString(50, 700, f"Generated on: {time.strftime('%Y-%m-%d %H:%M:%S')}")
+    c.drawString(50, 670, "Status: Automated 24x7 Cloud CEO System Active.")
+    c.save()
+    return out_path
 
-router = APIRouter()
-ROOT_DIR = Path(__file__).resolve().parent.parent
-CEO_ID_FILE = ROOT_DIR / "data" / "telegram_ceo_id.txt"
-CEO_ID_FILE.parent.mkdir(parents=True, exist_ok=True)
+async def _ask_ai(chat_id, agent_name: str, user_text: str) -> str:
+    hist = CHAT_MEMORY.setdefault(chat_id, deque(maxlen=10))
+    history_list = list(hist)
 
-def _tg_send(chat_id: int, text: str):
-    token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
-    if not token:
-        return
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {"chat_id": chat_id, "text": text[:4000]}
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST"
+    sys_prompt = (
+        f"Tum {agent_name} ho, Gautam AI Corporation ke smart AI assistant. "
+        "Hamesha Hindi/Hinglish mein seedha, tez aur practical jawab do. "
+        "Agar user koi script, plan ya kaam maange, toh 'shuru karun kya?' mat poocho — seedha poora jawab likh kar do."
     )
-    try:
-        urllib.request.urlopen(req, timeout=8).read()
-    except Exception:
-        pass
 
-def _get_or_lock_ceo(chat_id: int) -> bool:
-    env_id = (os.getenv("TELEGRAM_CEO_CHAT_ID") or "").strip()
-    if env_id:
-        return str(chat_id) == env_id
-    if CEO_ID_FILE.exists():
-        saved = CEO_ID_FILE.read_text(encoding="utf-8").strip()
-        return str(chat_id) == saved
-    CEO_ID_FILE.write_text(str(chat_id), encoding="utf-8")
-    return True
+    try:
+        import ai_engine
+        reply, prov, err = await ai_engine.generate_agent_reply(
+            agent_name, sys_prompt, history_list, user_text, voice_mode=False
+        )
+        if not reply:
+            reply = f"⚠️ AI Error: {err or 'No response'}"
+    except Exception as e:
+        reply = f"⚠️ System Error: {e}"
+
+    hist.append({"role": "user", "content": user_text})
+    hist.append({"role": "assistant", "content": reply[:1500]})
+    return reply
 
 @router.post("/api/telegram/webhook")
 async def telegram_webhook(request: Request):
+    global OWNER_CHAT_ID, BOT_PAUSED
     data = await request.json()
-    msg = data.get("message") or data.get("edited_message") or {}
-    chat = msg.get("chat") or {}
-    chat_id = chat.get("id")
+    msg = data.get("message") or data.get("edited_message")
+    if not msg:
+        return {"ok": True}
+
+    chat_id = msg["chat"]["id"]
     text = (msg.get("text") or "").strip()
-        if _gk_is_image_request(text):
-            try:
-                _p = _gk_auto_make_image(text)
-                if _gk_send_photo_file(chat_id, _p, f"🎨 Boss, aapki image ready hai: {text}"):
-                    return {"ok": True}
-            except Exception as _e:
-                print("Auto image error:", _e)
-    if not chat_id or not text:
+    if not text:
         return {"ok": True}
 
-    if not _get_or_lock_ceo(chat_id):
-        _tg_send(chat_id, "🔒 Access Denied: यह बॉट सिर्फ़ CEO के लिए लॉक है।")
+    # Clean button prefixes
+    for pref in ["📊 ", "🎨 ", "📄 ", "🧹 "]:
+        if text.startswith(pref):
+            text = text[len(pref):].strip()
+
+    # Owner Lock
+    if not OWNER_CHAT_ID:
+        OWNER_CHAT_ID = str(chat_id)
+    elif str(chat_id) != str(OWNER_CHAT_ID):
+        _send_text(chat_id, "🔒 Unauthorized: Yeh bot sirf Gautam Sir ke liye locked hai.")
         return {"ok": True}
 
-    if text.lower() == "/start":
-        _tg_send(
+    low = text.lower()
+
+    # 1. /start & /menu
+    if low in ["/start", "/menu", "/help"]:
+        _send_text(
             chat_id,
-            "✅ Gautam AI Corporation (Telegram CEO Control) कनेक्ट हो गया है!\n\n"
-            "• @gautam / @alex / @neon / @aria / @ryan / @finzo लिखकर किसी से भी बात करें\n"
-            "• /thumb <टाइटल> — असली Thumbnail\n"
-            "• /pdf <टाइटल> — असली PDF रिपोर्ट\n"
-            "• /web <टाइटल> — असली वेबसाइट\n"
-            "• /status | /stop | /resume | /help"
+            "✅ Gautam AI Corporation v2.0 Pro कनेक्ट है!\n\n"
+            "• कुछ भी सीधे पूछें (अब पिछली बात याद रहेगी)\n"
+            "• /thumb <टाइटल> या 'image बनाओ' — सीधे असली फोटो आएगी\n"
+            "• /pdf <टाइटल> — सीधे PDF फाइल आएगी\n"
+            "• @alex / @neon / @aria / @finzo — टीम से सीधी बात\n"
+            "• /status | /clear | /stop | /resume",
+            reply_markup=_quick_keyboard()
         )
         return {"ok": True}
 
-    try:
-        import gautam_whatsapp_hub as hub
-        res = await hub.process_ceo_whatsapp_command("918999268120", text)
-        _tg_send(chat_id, res.get("reply", "Done"))
-    except Exception as e:
-        _tg_send(chat_id, f"❌ Error: {e}")
+    # 2. /status
+    if low == "/status":
+        mem_cnt = len(CHAT_MEMORY.get(chat_id, []))
+        st = "⏸️ PAUSED" if BOT_PAUSED else "🟢 ONLINE (24x7 Fast Mode)"
+        _send_text(chat_id, f"🏢 Gautam AI Corporation\nStatus: {st}\nMemory Active: {mem_cnt} msgs\nImage & PDF Upload: ON")
+        return {"ok": True}
 
+    # 3. /clear
+    if low == "/clear":
+        CHAT_MEMORY.pop(chat_id, None)
+        _send_text(chat_id, "🧹 चैट मेमोरी क्लियर हो गई! अब नया टॉपिक शुरू करें।")
+        return {"ok": True}
+
+    # 4. /stop & /resume
+    if low == "/stop":
+        BOT_PAUSED = True
+        _send_text(chat_id, "⏸️ बॉट पॉज़ कर दिया गया है। दोबारा चालू करने के लिए /resume भेजें।")
+        return {"ok": True}
+    if low == "/resume":
+        BOT_PAUSED = False
+        _send_text(chat_id, "▶️ बॉट दोबारा चालू हो गया है!")
+        return {"ok": True}
+
+    if BOT_PAUSED:
+        return {"ok": True}
+
+    # 5. Real Image / Thumbnail Generation (/thumb OR natural text)
+    if low.startswith("/thumb") or _is_image_request(text):
+        _send_action(chat_id, "upload_photo")
+        wait_id = _send_text(chat_id, "🎨 इमेज/थंबनेल बन रहा है, 3 सेकंड रुकें...")
+        try:
+            img_path = _generate_hd_thumbnail(text)
+            ok = _send_photo(chat_id, img_path, caption=f"✅ Boss, aapki HD image ready hai!")
+            _delete_msg(chat_id, wait_id)
+            if not ok:
+                _send_text(chat_id, "⚠️ इमेज बन गई लेकिन Telegram अपलोड में दिक्कत आई।")
+        except Exception as e:
+            _edit_text(chat_id, wait_id, f"⚠️ इमेज बनाने में एरर आया: {e}")
+        return {"ok": True}
+
+    # 6. Real PDF Generation
+    if low.startswith("/pdf"):
+        _send_action(chat_id, "upload_document")
+        wait_id = _send_text(chat_id, "📄 PDF रिपोर्ट तैयार हो रही है...")
+        try:
+            title = text[4:].strip() or "Gautam AI Daily Report"
+            pdf_path = _generate_pdf(title)
+            ok = _send_doc(chat_id, pdf_path, caption=f"📄 {title}")
+            _delete_msg(chat_id, wait_id)
+            if not ok:
+                _send_text(chat_id, "⚠️ PDF अपलोड नहीं हो पाई।")
+        except Exception as e:
+            _edit_text(chat_id, wait_id, f"⚠️ PDF एरर: {e}")
+        return {"ok": True}
+
+    # 7. Normal AI Chat with Instant Live Indicator
+    _send_action(chat_id, "typing")
+    wait_id = _send_text(chat_id, "⚡ सोच रहा हूँ...")
+
+    agent = "Gautam AI Super-Brain"
+    m = re.match(r"^@(\w+)\s*(.*)", text)
+    if m:
+        agent = m.group(1).upper()
+        text = m.group(2).strip() or "अपना स्टेटस बताओ"
+
+    reply = await _ask_ai(chat_id, agent, text)
+    _edit_text(chat_id, wait_id, f"🤖 {agent}:\n{reply}")
     return {"ok": True}
