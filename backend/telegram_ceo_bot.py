@@ -26,6 +26,51 @@ TEAM_ROSTER = {
     "FINZO": ("Finzo (Finance Head)", "Budget, revenue, profit-loss aur monetization strategy sambhalta hai.")
 }
 
+
+# __DYNAMIC_19_EMPLOYEES_V41__
+def _load_full_team_roster() -> dict:
+    roster = dict(TEAM_ROSTER)
+    # 1. Try loading live employees from backend JSON/DB files
+    candidates = [
+        os.path.join("data", "employees.json"),
+        os.path.join("backend", "employees.json"),
+        os.path.join("workspace", "employees.json"),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as ef:
+                    items = json.load(ef)
+                if isinstance(items, dict):
+                    items = items.values()
+                for emp in items:
+                    if not isinstance(emp, dict):
+                        continue
+                    name = (emp.get("name") or emp.get("id") or "").strip()
+                    role = (emp.get("role") or emp.get("title") or "AI Specialist").strip()
+                    if name:
+                        key = name.split()[0].upper()
+                        if key not in roster:
+                            roster[key] = (
+                                f"{name} ({role})",
+                                f"Tum {name} ho, Gautam AI Corporation ke {role}. Boss (Gautam Sir) ko Hindi/Hinglish mein seedha, practical aur fast jawab do."
+                            )
+            except Exception as e:
+                print("Roster JSON load warning:", e)
+
+    # 2. Ensure core HQ employees are always present
+    core_extra = {
+        "JARVIS": ("Jarvis (Personal Assistant)", "Tum Jarvis ho, Gautam Sir ke Personal Assistant. Reminders, scheduling aur daily tasks sambhalte ho."),
+        "ARJUN": ("Arjun (Managing Director)", "Tum Arjun ho, Managing Director. Company strategy, leadership aur overall operations sambhalte ho."),
+        "ATLAS": ("Atlas (Research Specialist)", "Tum Atlas ho, Research Specialist. Deep research, market analysis aur data verification karte ho."),
+        "SOPHIA": ("Sophia (Content & Strategy)", "Tum Sophia ho, Content & Strategy Lead. Scripts, blogs aur marketing copy likhti ho."),
+        "REX": ("Rex (Tech & Automation)", "Tum Rex ho, Tech & Automation Engineer. Scripts, bots aur technical fixes sambhalte ho.")
+    }
+    for k, v in core_extra.items():
+        if k not in roster:
+            roster[k] = v
+    return roster
+
 def _token() -> str:
     return os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
@@ -188,63 +233,29 @@ def _generate_pdf(title_text: str) -> str:
     return out_path
 
 def _detect_agent(chat_id, text: str):
+    roster = _load_full_team_roster()
     low = text.lower().strip()
     m = re.match(r"^@(\w+)\s*(.*)", text)
     if m:
         key = m.group(1).upper()
-        rest = m.group(2).strip() or "Namaste Boss, bataiye kya kaam hai?"
-        if key in TEAM_ROSTER:
+        rest = m.group(2).strip() or "Bataiye Boss, kya kaam hai?"
+        if key in roster:
             ACTIVE_AGENT[chat_id] = key
-            return key, rest
+            return key, rest, roster
 
-    if any(w in low for w in ["priya", "hr se baat", "hr ko bulao", "hr manager"]):
+    if any(w in low for w in ["hr se baat", "hr manager", "hr ko bulao"]):
         ACTIVE_AGENT[chat_id] = "PRIYA"
-        return "PRIYA", text
-    if "alex" in low:
-        ACTIVE_AGENT[chat_id] = "ALEX"
-        return "ALEX", text
-    if "jarvis" in low:
-        ACTIVE_AGENT[chat_id] = "JARVIS"
-        return "JARVIS", text
-    if "neon" in low:
-        ACTIVE_AGENT[chat_id] = "NEON"
-        return "NEON", text
-    if "aria" in low:
-        ACTIVE_AGENT[chat_id] = "ARIA"
-        return "ARIA", text
-    if "finzo" in low:
-        ACTIVE_AGENT[chat_id] = "FINZO"
-        return "FINZO", text
-    if any(w in low for w in ["gautam ai", "super brain", "boss brain"]):
-        ACTIVE_AGENT[chat_id] = "GAUTAM AI"
-        return "GAUTAM AI", text
+        return "PRIYA", text, roster
 
-    return ACTIVE_AGENT.get(chat_id, "GAUTAM AI"), text
+    for key in roster.keys():
+        if re.search(rf"\b{re.escape(key.lower())}\b", low):
+            ACTIVE_AGENT[chat_id] = key
+            return key, text, roster
 
-def _fast_gemini_call(sys_prompt: str, history_list: list, user_text: str) -> str:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY missing")
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=api_key)
-
-    convo = []
-    for h in history_list[-8:]:
-        role = "user" if h.get("role") == "user" else "model"
-        convo.append(types.Content(role=role, parts=[types.Part.from_text(text=h.get("content", ""))]))
-    convo.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
-
-    resp = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=convo,
-        config=types.GenerateContentConfig(
-            system_instruction=sys_prompt,
-            max_output_tokens=2048,
-            temperature=0.7
-        )
-    )
-    return (resp.text or "").strip()
+    cur = ACTIVE_AGENT.get(chat_id, "AARAV")
+    if cur not in roster:
+        cur = "AARAV"
+    return cur, text, roster
 
 async def _process_message(chat_id, text: str):
     global BOT_PAUSED
@@ -263,6 +274,12 @@ async def _process_message(chat_id, text: str):
             "• टीम: @priya @alex @jarvis @neon @aria @finzo",
             reply_markup=_quick_keyboard()
         )
+        return
+
+    if low in ["/team", "team", "employees", "staff"]:
+        roster = _load_full_team_roster()
+        lines = [f"• @{k.lower()} — {v[0]}" for k, v in roster.items()]
+        _send_text(chat_id, f"🏢 Gautam AI Corporation Team ({len(roster)} Active):\n\n" + "\n".join(lines) + "\n\nKisi se bhi baat karne ke liye unka naam ya @name likhein.")
         return
 
     if low == "/status":
