@@ -72,6 +72,84 @@ def _load_full_team_roster() -> dict:
             roster[k] = v
     return roster
 
+
+# __LIVE_TASK_TRACKER_V44__
+LIVE_TASKS = {}
+
+def _progress_bar(pct: int) -> str:
+    filled = max(0, min(10, pct // 10))
+    return "[" + ("█" * filled) + ("░" * (10 - filled)) + f"] {pct}%"
+
+def _format_live_card(t: dict) -> str:
+    elapsed = round(time.time() - t["started_at"], 1) if t["status"] == "RUNNING" else t.get("duration", 0)
+    icon = "🟢 RUNNING" if t["status"] == "RUNNING" else ("✅ COMPLETED" if t["status"] == "DONE" else "🛑 CANCELLED")
+    return (
+        f"📡 LIVE TASK TRACKER #{t['id']}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"👤 Employee: {t['owner']}\n"
+        f"📌 Task: {t['work']}\n"
+        f"📊 Status: {icon}\n"
+        f"⏳ Progress: {_progress_bar(t['progress'])}\n"
+        f"⏱️ Time: {elapsed}s\n"
+        f"🔄 Step: {t['step']}"
+    )
+
+async def _run_live_delegated_task(chat_id, tid: int, owner: str, work: str, wait_id: int):
+    t = LIVE_TASKS[tid]
+    steps = [
+        (25, "Requirement samajh rahe hain..."),
+        (50, "Main work execute ho raha hai..."),
+        (75, "Result verify aur polish kar rahe hain..."),
+        (90, "Final output ready ho raha hai...")
+    ]
+
+    prompt = (
+        f"Tum {owner} ho (Gautam AI Corporation). Director Aarav ne Boss (Gautam Sir) ka yeh task tumhe diya hai: '{work}'. "
+        "Seedha, poora aur practical kaam karke output do (Hindi/Hinglish mein). Koi faltu intro ya 'shuru karun kya' mat likho."
+    )
+
+    ai_future = asyncio.create_task(asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], prompt))
+    step_idx = 0
+
+    while not ai_future.done():
+        if t.get("cancel"):
+            ai_future.cancel()
+            t["status"] = "CANCELLED"
+            t["step"] = "Boss ne task rok diya."
+            t["duration"] = round(time.time() - t["started_at"], 1)
+            _tg_api("editMessageText", {"chat_id": chat_id, "message_id": wait_id, "text": _format_live_card(t)})
+            return
+
+        if step_idx < len(steps):
+            t["progress"], t["step"] = steps[step_idx]
+            step_idx += 1
+        _tg_api("editMessageText", {"chat_id": chat_id, "message_id": wait_id, "text": _format_live_card(t)})
+        await asyncio.sleep(2.5)
+
+    try:
+        result_text = await ai_future
+    except Exception as e:
+        result_text = f"⚠️ Execution error: {e}"
+
+    t["status"] = "DONE"
+    t["progress"] = 100
+    t["step"] = "Kaam poora ho gaya!"
+    t["duration"] = round(time.time() - t["started_at"], 1)
+    t["output"] = result_text[:2500]
+
+    # Update persistent TASKS_FILE with completion & output
+    tasks = _load_json(TASKS_FILE, [])
+    for item in tasks:
+        if item.get("id") == tid:
+            item["done"] = True
+            item["duration"] = t["duration"]
+            item["output"] = t["output"]
+            break
+    _save_json(TASKS_FILE, tasks)
+
+    _tg_api("editMessageText", {"chat_id": chat_id, "message_id": wait_id, "text": _format_live_card(t)})
+    _send_long_reply(chat_id, None, f"📦 OUTPUT — Task #{tid} ({owner}, {t['duration']}s):\n\n{result_text}")
+
 def _token() -> str:
     return os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
@@ -349,14 +427,12 @@ async def _process_message(chat_id, text: str):
         return
 
     # --- DIRECTOR FEATURES (v4.3) ---
-    if low.startswith("/delegate "):
-        work = text[10:].strip()
+    if low.startswith("/delegate ") or low.startswith("/work "):
+        work = text.split(" ", 1)[1].strip() if " " in text else ""
         if work:
             _send_action(chat_id, "typing")
-            wait_id = _send_text(chat_id, "👔 Director Aarav सही एम्प्लॉई चुनकर काम सौंप रहे हैं...")
-            # Pick best department owner
             wlow = work.lower()
-            owner = "Alex (Operations)"
+            owner = "Alex (Operations Head)"
             for a_key, kws in ROLE_ROUTING_RULES:
                 if any(k in wlow for k in kws):
                     owner = _load_full_team_roster().get(a_key, (a_key, ""))[0]
@@ -365,20 +441,90 @@ async def _process_message(chat_id, text: str):
             tid = len(tasks) + 1
             tasks.append({"id": tid, "text": f"[{owner}] {work}", "done": False, "time": time.strftime("%d-%b %H:%M")})
             _save_json(TASKS_FILE, tasks)
-            prompt = (
-                f"Boss (Gautam Sir) ne yeh kaam diya hai: '{work}'. "
-                f"Tumne as Company Director yeh kaam #{tid} bana kar '{owner}' ko assign kar diya hai. "
-                "Ab Boss ko short, crisp Director report do: 1) Kise assign kiya aur kyun, 2) 3 clear execution steps, 3) Expected result."
-            )
-            try:
-                rep = await asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], prompt)
-            except Exception as e:
-                rep = f"✅ Task #{tid} assigned to {owner}.
-(AI Note: {e})"
-            _send_long_reply(chat_id, wait_id, f"👔 DELEGATED BY DIRECTOR AARAV
-📌 Task #{tid} → {owner}
 
-{rep}")
+            LIVE_TASKS[tid] = {
+                "id": tid,
+                "owner": owner,
+                "work": work,
+                "status": "RUNNING",
+                "progress": 10,
+                "step": "Task assign ho gaya, shuru kar rahe hain...",
+                "started_at": time.time(),
+                "cancel": False
+            }
+            wait_id = _send_text(chat_id, _format_live_card(LIVE_TASKS[tid]))
+            asyncio.create_task(_run_live_delegated_task(chat_id, tid, owner, work, wait_id))
+        return
+
+    if low == "/live":
+        running = [t for t in LIVE_TASKS.values() if t["status"] == "RUNNING"]
+        finished = [t for t in LIVE_TASKS.values() if t["status"] != "RUNNING"][-5:]
+        lines = ["📡 LIVE COMPANY MONITOR\n"]
+        if running:
+            lines.append("🟢 ABHI CHAL RAHE TASKS:")
+            for t in running:
+                el = round(time.time() - t["started_at"], 1)
+                lines.append(f"• #{t['id']} {t['owner']} — {t['work'][:40]} ({t['progress']}%, {el}s)")
+        else:
+            lines.append("🟢 Abhi koi live task run nahi ho raha hai.")
+        if finished:
+            lines.append("\n✅ RECENT COMPLETED:")
+            for t in finished:
+                lines.append(f"• #{t['id']} {t['owner']} — {t['status']} ({t.get('duration', 0)}s)")
+        lines.append("\n💡 Naya live task dene ke liye: /work <kaam>\n🛑 Rokne ke liye: /kill <number>")
+        _send_text(chat_id, "\n".join(lines))
+        return
+
+    if low.startswith("/kill "):
+        try:
+            tid = int(text.split(" ", 1)[1].strip())
+            if tid in LIVE_TASKS and LIVE_TASKS[tid]["status"] == "RUNNING":
+                LIVE_TASKS[tid]["cancel"] = True
+                _send_text(chat_id, f"🛑 Task #{tid} ko rokne ka order bhej diya gaya hai.")
+            else:
+                _send_text(chat_id, f"⚠️ Task #{tid} abhi running nahi hai.")
+        except Exception:
+            _send_text(chat_id, "⚠️ Sahi format: /kill 1")
+        return
+
+    if low.startswith("/review "):
+        try:
+            tid = int(text.split(" ", 1)[1].strip())
+            tasks = _load_json(TASKS_FILE, [])
+            target = next((x for x in tasks if x.get("id") == tid), None)
+            if not target or not target.get("output"):
+                _send_text(chat_id, f"⚠️ Task #{tid} ka saved output nahi mila. Pehle /work se task run karein.")
+                return
+            _send_action(chat_id, "typing")
+            wait_id = _send_text(chat_id, f"🔍 Director Aarav Task #{tid} ki quality check kar रहे हैं...")
+            prompt = (
+                f"Task #{tid}: {target['text']}\nOutput:\n{target['output']}\n\n"
+                "As Company Director Aarav, review this work strictly in Hindi/Hinglish: "
+                "1) Quality Score (out of 10), 2) Kya accha hai, 3) Kya improve karna chahiye (ya Ready to Use hai)."
+            )
+            rep = await asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], prompt)
+            _send_long_reply(chat_id, wait_id, f"🔍 DIRECTOR QUALITY REVIEW — Task #{tid}\n\n{rep}")
+        except Exception as e:
+            _send_text(chat_id, f"⚠️ Review error: {e}")
+        return
+
+    if low == "/standup":
+        _send_action(chat_id, "typing")
+        wait_id = _send_text(chat_id, "📣 Team Standup shuru ho raha hai...")
+        tasks = _load_json(TASKS_FILE, [])
+        goals = _load_json(GOALS_FILE, [])
+        prompt = (
+            f"Active Goals: {[g['text'] for g in goals[-3:]]}\n"
+            f"Recent Tasks: {[t['text'] for t in tasks[-5:]]}\n\n"
+            "Generate a crisp Daily Team Standup (1 short line per person, Hindi/Hinglish) for:\n"
+            "💻 Neon (Tech), 🎨 Aria (Creative), 💰 Finzo (Finance), 👩‍💼 Priya (HR), 📈 Alex (Operations).\n"
+            "End with 1 line Director Aarav summary."
+        )
+        try:
+            rep = await asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], prompt)
+        except Exception as e:
+            rep = f"⚠️ Standup error: {e}"
+        _send_long_reply(chat_id, wait_id, f"📣 DAILY TEAM STANDUP\n\n{rep}")
         return
 
     if low.startswith("/goal "):
