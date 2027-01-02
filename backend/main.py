@@ -1163,3 +1163,15 @@ try:
     print("[OK] Mega 100 Brain Router (/api/mega/*) mounted!")
 except Exception as _me:
     print("[WARN] Mega 100 Router mount failed:", _me)
+
+
+# __GAUTAM_ASSISTANT_OLLAMA_WIRE__
+try:
+    try:
+        from backend.assistant_ollama_router import router as _gk_asst_router
+    except Exception:
+        from assistant_ollama_router import router as _gk_asst_router
+    app.include_router(_gk_asst_router)
+    print("[OK] Aarav Ollama Chat & Voice Assistant Router (/api/assistant/*) mounted!")
+except Exception as _ae:
+    print("[WARN] Assistant Router mount failed:", _ae)

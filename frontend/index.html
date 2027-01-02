@@ -74,6 +74,262 @@
     .eye-blink { transform-origin: 100px 53px; animation: blink 4s infinite; }
     .wave-bar { animation: wave 0.45s infinite ease-in-out; }
   </style>
+
+<!-- __GAUTAM_VOICE_CALL_STUDIO_V51__ -->
+<style>
+#gk-call-fab {
+  position: fixed; left: 16px; bottom: 16px; z-index: 100001;
+  background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+  border: 2px solid #6ee7b7; border-radius: 999px; padding: 10px 18px;
+  font-family: system-ui, sans-serif; font-weight: 800; font-size: 13px;
+  cursor: pointer; box-shadow: 0 8px 25px rgba(16,185,129,0.5);
+  display: flex; align-items: center; gap: 8px;
+}
+#gk-call-modal {
+  position: fixed; inset: 0; z-index: 100005; background: rgba(2, 6, 23, 0.94);
+  backdrop-filter: blur(12px); display: none; align-items: center; justify-content: center;
+  font-family: system-ui, sans-serif; color: #f8fafc;
+}
+#gk-call-box {
+  width: 92%; max-width: 780px; background: #0f172a;
+  border: 1px solid rgba(56,189,248,0.45); border-radius: 20px;
+  overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.85);
+}
+.gk-call-top {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 20px; background: #1e293b; border-bottom: 1px solid rgba(148,163,184,0.2);
+}
+.gk-call-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 18px;
+}
+.gk-cam-card {
+  background: #020617; border: 1px solid rgba(148,163,184,0.25);
+  border-radius: 14px; height: 240px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+#gk-user-vid { width: 100%; height: 100%; object-fit: cover; display: none; }
+#gk-ai-orb {
+  width: 96px; height: 96px; border-radius: 50%;
+  background: radial-gradient(circle, #38bdf8, #1d4ed8);
+  box-shadow: 0 0 35px rgba(56,189,248,0.7);
+  display: flex; align-items: center; justify-content: center; font-size: 38px;
+  transition: transform 0.15s;
+}
+#gk-ai-orb.speaking { animation: gkPulse 0.6s infinite alternate; background: radial-gradient(circle, #facc15, #ea580c); box-shadow: 0 0 45px rgba(250,204,21,0.85); }
+@keyframes gkPulse { from { transform: scale(1); } to { transform: scale(1.16); } }
+#gk-subtitles {
+  margin: 0 18px 14px; padding: 12px 14px; background: #020617;
+  border-radius: 12px; border: 1px solid rgba(56,189,248,0.25);
+  min-height: 68px; max-height: 120px; overflow-y: auto; font-size: 13px; line-height: 1.5;
+}
+.gk-call-bar {
+  display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  padding: 14px 18px; background: #1e293b;
+}
+.gk-call-bar button, .gk-call-bar select {
+  padding: 9px 14px; border-radius: 10px; border: none; font-weight: 700;
+  font-size: 12px; cursor: pointer;
+}
+</style>
+
+<script>
+(function () {
+  // --- 1. GLOBAL REACT ERROR #31 SHIELD ---
+  var _patchReact = setInterval(function () {
+    if (window.React && window.React.createElement && !window.React.__gkSafe31) {
+      var origCE = window.React.createElement;
+      window.React.createElement = function () {
+        var args = Array.prototype.slice.call(arguments);
+        for (var i = 2; i < args.length; i++) {
+          var ch = args[i];
+          if (ch && typeof ch === "object" && !Array.isArray(ch) && !ch.$$typeof && (ch._reactName || ch.nativeEvent || ch._targetInst)) {
+            args[i] = "";
+          }
+        }
+        return origCE.apply(this, args);
+      };
+      window.React.__gkSafe31 = true;
+      clearInterval(_patchReact);
+    }
+  }, 30);
+
+  // --- 2. LIVE AI VIDEO & VOICE CALL STUDIO ---
+  if (window.__GK_VOICE_STUDIO__) return;
+  window.__GK_VOICE_STUDIO__ = true;
+
+  var recognition = null, stream = null, listening = false, handsFree = true, callSec = 0, timerIv = null;
+  var API = window.__API_BASE__ || "https://gk-ai-corporations.onrender.com";
+
+  function mountCallStudio() {
+    if (document.getElementById("gk-call-fab")) return;
+
+    var fab = document.createElement("button");
+    fab.id = "gk-call-fab";
+    fab.innerHTML = "📞 Live AI Video Call";
+    document.body.appendChild(fab);
+
+    var modal = document.createElement("div");
+    modal.id = "gk-call-modal";
+    modal.innerHTML =
+      '<div id="gk-call-box">' +
+        '<div class="gk-call-top">' +
+          '<div><strong style="color:#facc15;font-size:15px;">📞 GAUTAM AI — LIVE VIDEO & VOICE CALL</strong> <span id="gk-call-timer" style="color:#4ade80;font-size:12px;margin-left:8px;">00:00</span></div>' +
+          '<button id="gk-call-close" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;">✕ End Call</button>' +
+        '</div>' +
+        '<div class="gk-call-grid">' +
+          '<div class="gk-cam-card">' +
+            '<div id="gk-ai-orb">👔</div>' +
+            '<div id="gk-ai-name" style="margin-top:12px;font-weight:700;color:#38bdf8;">Director Aarav</div>' +
+            '<div id="gk-ai-state" style="font-size:11px;color:#94a3b8;margin-top:4px;">Ready to talk...</div>' +
+          '</div>' +
+          '<div class="gk-cam-card">' +
+            '<video id="gk-user-vid" autoplay playsinline muted></video>' +
+            '<div id="gk-cam-off" style="color:#94a3b8;font-size:13px;">📷 Camera Off (Click Cam ON)</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="gk-subtitles"><span style="color:#94a3b8;">💡 "🎤 Start Speaking" दबाएं और हिंदी या Hinglish में बोलें...</span></div>' +
+        '<div class="gk-call-bar">' +
+          '<select id="gk-agent-sel" style="background:#0f172a;color:#fff;border:1px solid #38bdf8;">' +
+            '<option value="Director Aarav">👔 Director Aarav</option>' +
+            '<option value="Priya (HR Manager)">👩‍💼 HR Priya</option>' +
+            '<option value="Neon (Lead Developer)">💻 Tech Neon</option>' +
+            '<option value="Aria (Creative Director)">🎨 Creative Aria</option>' +
+            '<option value="Finzo (Finance Head)">💰 Finance Finzo</option>' +
+          '</select>' +
+          '<button id="gk-mic-btn" style="background:#10b981;color:#fff;">🎤 Start Speaking</button>' +
+          '<button id="gk-cam-btn" style="background:#3b82f6;color:#fff;">📷 Cam ON</button>' +
+          '<button id="gk-hf-btn" style="background:#f59e0b;color:#020617;">🔁 Hands-Free: ON</button>' +
+          '<button id="gk-stop-spk" style="background:#64748b;color:#fff;">🔇 Stop AI Voice</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    var orb = document.getElementById("gk-ai-orb");
+    var aiState = document.getElementById("gk-ai-state");
+    var aiName = document.getElementById("gk-ai-name");
+    var subs = document.getElementById("gk-subtitles");
+    var micBtn = document.getElementById("gk-mic-btn");
+    var camBtn = document.getElementById("gk-cam-btn");
+    var vid = document.getElementById("gk-user-vid");
+    var camOff = document.getElementById("gk-cam-off");
+    var agentSel = document.getElementById("gk-agent-sel");
+    var timerEl = document.getElementById("gk-call-timer");
+
+    function logSub(who, text, color) {
+      subs.innerHTML += "<div style='margin-bottom:4px;'><b style='color:" + color + ";'>" + who + ":</b> " + text + "</div>";
+      subs.scrollTop = subs.scrollHeight;
+    }
+
+    function speakText(text) {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, ""));
+      u.lang = "hi-IN"; u.rate = 1.05;
+      u.onstart = function () { orb.classList.add("speaking"); aiState.textContent = "🔊 Speaking..."; };
+      u.onend = function () {
+        orb.classList.remove("speaking");
+        aiState.textContent = "Listening ready...";
+        if (handsFree && modal.style.display === "flex") startListening();
+      };
+      window.speechSynthesis.speak(u);
+    }
+
+    async function askAI(spokenText) {
+      var ag = agentSel.value;
+      aiState.textContent = "⚡ Thinking...";
+      logSub("You (CEO)", spokenText, "#38bdf8");
+      try {
+        var r = await fetch(API + "/api/mega/tool", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tool: "Live Voice Call as " + ag,
+            prompt: "Boss (Gautam Sir) is on a live voice call with you (" + ag + "). Reply naturally in 2-3 short conversational Hindi/Hinglish sentences: " + spokenText
+          })
+        });
+        var d = await r.json();
+        var rep = (d && d.result) ? d.result : "Boss, server abhi connect ho raha hai, 5 second baad boliye.";
+        logSub(ag, rep, "#facc15");
+        speakText(rep);
+      } catch (e) {
+        logSub("System", "⚠️ Server connection error.", "#ef4444");
+        aiState.textContent = "Connection error";
+      }
+    }
+
+    function startListening() {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { logSub("System", "⚠️ Chrome/Edge browser use karein voice ke liye.", "#ef4444"); return; }
+      if (recognition) { try { recognition.abort(); } catch (e) {} }
+      recognition = new SR();
+      recognition.lang = "hi-IN";
+      recognition.interimResults = false;
+      recognition.onstart = function () { listening = true; micBtn.textContent = "🔴 Listening..."; micBtn.style.background = "#ef4444"; aiState.textContent = "🎤 Sun raha hoon..."; };
+      recognition.onresult = function (ev) {
+        var txt = ev.results[0][0].transcript;
+        if (txt && txt.trim()) askAI(txt.trim());
+      };
+      recognition.onerror = function () { listening = false; micBtn.textContent = "🎤 Start Speaking"; micBtn.style.background = "#10b981"; };
+      recognition.onend = function () { listening = false; micBtn.textContent = "🎤 Start Speaking"; micBtn.style.background = "#10b981"; };
+      try { recognition.start(); } catch (e) {}
+    }
+
+    function openCall() {
+      modal.style.display = "flex";
+      callSec = 0;
+      clearInterval(timerIv);
+      timerIv = setInterval(function () {
+        callSec++;
+        var m = String(Math.floor(callSec / 60)).padStart(2, "0");
+        var s = String(callSec % 60).padStart(2, "0");
+        timerEl.textContent = m + ":" + s;
+      }, 1000);
+      speakText("Namaste Boss, main " + agentSel.value + " bol raha hoon. Bataiye kya kaam hai?");
+    }
+
+    function closeCall() {
+      modal.style.display = "none";
+      clearInterval(timerIv);
+      window.speechSynthesis.cancel();
+      if (recognition) { try { recognition.abort(); } catch (e) {} }
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; vid.style.display = "none"; camOff.style.display = "block"; camBtn.textContent = "📷 Cam ON"; }
+    }
+
+    fab.onclick = openCall;
+    document.getElementById("gk-call-close").onclick = closeCall;
+    micBtn.onclick = function () { window.speechSynthesis.cancel(); startListening(); };
+    document.getElementById("gk-stop-spk").onclick = function () { window.speechSynthesis.cancel(); orb.classList.remove("speaking"); };
+    document.getElementById("gk-hf-btn").onclick = function () {
+      handsFree = !handsFree;
+      this.textContent = "🔁 Hands-Free: " + (handsFree ? "ON" : "OFF");
+    };
+    agentSel.onchange = function () { aiName.textContent = agentSel.value; };
+    camBtn.onclick = async function () {
+      if (stream) {
+        stream.getTracks().forEach(function (t) { t.stop(); }); stream = null;
+        vid.style.display = "none"; camOff.style.display = "block"; camBtn.textContent = "📷 Cam ON";
+      } else {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          vid.srcObject = stream; vid.style.display = "block"; camOff.style.display = "none"; camBtn.textContent = "📷 Cam OFF";
+        } catch (e) { logSub("System", "⚠️ Camera permission allow karein.", "#ef4444"); }
+      }
+    };
+
+    // Also hook left-sidebar "Chat & Video Call" button so it opens this crash-free studio
+    document.addEventListener("click", function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest("button, a, div") : null;
+      if (el && el.textContent && el.textContent.indexOf("Chat & Video Call") !== -1 && el.id !== "gk-call-fab") {
+        ev.preventDefault(); ev.stopPropagation();
+        openCall();
+      }
+    }, true);
+  }
+
+  document.addEventListener("DOMContentLoaded", mountCallStudio);
+  if (document.readyState !== "loading") mountCallStudio();
+})();
+</script>
+<!-- /__GAUTAM_VOICE_CALL_STUDIO_V51__ -->
 </head>
 <body class="bg-[#050814] text-slate-100 select-none overflow-hidden font-sans">
   <div id="root"></div>
@@ -4747,5 +5003,340 @@
     ReactDOM.createRoot(document.getElementById("root")).render(<SafeErrorBoundary><App /></SafeErrorBoundary>);
   </script>
   <script src="/ceo_dock_clean.js?v=15"></script>
+<!-- __GAUTAM_OLLAMA_ASSISTANT_V52__ -->
+<style>
+#gk-asst-fab {
+  position: fixed; right: 18px; bottom: 18px; z-index: 100002;
+  background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff;
+  border: 2px solid #93c5fd; border-radius: 999px; padding: 11px 18px;
+  font-family: system-ui, sans-serif; font-weight: 800; font-size: 13px;
+  cursor: pointer; box-shadow: 0 10px 28px rgba(37,99,235,0.55);
+  display: flex; align-items: center; gap: 8px;
+}
+#gk-asst-panel {
+  position: fixed; right: 18px; bottom: 72px; z-index: 100003;
+  width: 390px; max-width: 94vw; height: 560px; max-height: 78vh;
+  background: rgba(9, 14, 28, 0.97); backdrop-filter: blur(14px);
+  border: 1px solid rgba(56,189,248,0.5); border-radius: 18px;
+  box-shadow: 0 22px 55px rgba(0,0,0,0.85); color: #f8fafc;
+  font-family: system-ui, sans-serif; display: none; flex-direction: column; overflow: hidden;
+}
+.gk-asst-head {
+  padding: 12px 14px; background: #1e293b; border-bottom: 1px solid rgba(148,163,184,0.2);
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.gk-asst-chips {
+  display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto;
+  background: #0f172a; border-bottom: 1px solid rgba(148,163,184,0.15);
+}
+.gk-asst-chips button {
+  white-space: nowrap; background: #1e293b; color: #38bdf8;
+  border: 1px solid rgba(56,189,248,0.35); border-radius: 999px;
+  padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.gk-asst-chips button:hover { background: #0284c7; color: #fff; }
+#gk-asst-msgs {
+  flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  font-size: 13px; line-height: 1.45;
+}
+.gk-msg-u { align-self: flex-end; background: #2563eb; color: #fff; padding: 8px 12px; border-radius: 12px 12px 2px 12px; max-width: 85%; }
+.gk-msg-a { align-self: flex-start; background: #1e293b; color: #f1f5f9; border: 1px solid rgba(148,163,184,0.2); padding: 8px 12px; border-radius: 12px 12px 12px 2px; max-width: 88%; white-space: pre-wrap; }
+.gk-asst-bar {
+  padding: 10px; background: #1e293b; border-top: 1px solid rgba(148,163,184,0.2);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.gk-asst-row { display: flex; gap: 6px; align-items: center; }
+#gk-asst-input {
+  flex: 1; background: #020617; color: #fff; border: 1px solid rgba(148,163,184,0.35);
+  border-radius: 10px; padding: 8px 10px; font-size: 13px; outline: none;
+}
+.gk-ollama-card {
+  border: 2px solid #22c55e !important; background: rgba(20, 83, 45, 0.35) !important;
+  border-radius: 10px; padding: 10px 12px; cursor: pointer; color: #f8fafc;
+  margin-top: 8px; display: flex; justify-content: space-between; align-items: center;
+}
+</style>
+
+<script>
+(function () {
+  if (window.__GK_OLLAMA_V52__) return;
+  window.__GK_OLLAMA_V52__ = true;
+
+  var DEFAULT_MODEL = "gemma3:4b";
+  var OLLAMA_BASE = "http://127.0.0.1:11434";
+  var API_BASE = window.__API_BASE__ || "https://gk-ai-corporations.onrender.com";
+  var STORAGE_KEY = "gk_aarav_chat_v52";
+  var activeModel = localStorage.getItem("gk_ollama_model") || DEFAULT_MODEL;
+  var useOllama = localStorage.getItem("gk_engine_mode") !== "CLOUD";
+  var autoSpeak = true;
+  var recognition = null;
+
+  async function checkLocalOllama() {
+    try {
+      var r = await fetch(OLLAMA_BASE + "/api/tags", { mode: "cors" });
+      if (r.ok) {
+        var d = await r.json();
+        if (d.models && d.models.length > 0) {
+          activeModel = d.models[0].name;
+          localStorage.setItem("gk_ollama_model", activeModel);
+          return { online: true, model: activeModel, count: d.models.length };
+        }
+        return { online: true, model: activeModel, count: 0 };
+      }
+    } catch (e) {}
+    return { online: false, model: activeModel, count: 0 };
+  }
+
+  // 1. AUTO-INJECT "OLLAMA (UNLIMITED)" CARD INTO LIVE API KEY & AI ENGINE MONITOR MODAL
+  function patchEngineMonitorModal() {
+    var nodes = document.querySelectorAll("div, section");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.textContent && el.textContent.indexOf("Live API Key & AI Engine Monitor") !== -1 && el.textContent.indexOf("SenseNova") !== -1 && !el.querySelector("#gk-ollama-monitor-card")) {
+        // Update Active Engine Banner if Ollama is selected
+        if (useOllama) {
+          var bolds = el.querySelectorAll("div, span, h3, h4, p");
+          for (var j = 0; j < bolds.length; j++) {
+            if (bolds[j].childNodes.length === 1 && bolds[j].textContent && bolds[j].textContent.indexOf("SENSENOVA") !== -1) {
+              bolds[j].textContent = "OLLAMA (UNLIMITED LOCAL) • " + activeModel.toUpperCase();
+              bolds[j].style.color = "#4ade80";
+            }
+          }
+        }
+        var card = document.createElement("div");
+        card.id = "gk-ollama-monitor-card";
+        card.className = "gk-ollama-card";
+        card.innerHTML =
+          '<div><strong style="color:#4ade80;font-size:13px;">🦙 Ollama (Unlimited Laptop AI) ✓</strong>' +
+          '<div id="gk-ol-sub" style="font-size:11px;color:#cbd5e1;">Model: ' + activeModel + ' • Zero Limit • Free Forever</div></div>' +
+          '<button id="gk-ol-test-btn" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;">Use & Test</button>';
+
+        // Insert right before Save & Apply button row or at bottom of modal
+        var btns = el.querySelectorAll("button");
+        var anchor = null;
+        for (var b = 0; b < btns.length; b++) {
+          if (btns[b].textContent && btns[b].textContent.indexOf("Save & Apply") !== -1) {
+            anchor = btns[b].parentElement;
+            break;
+          }
+        }
+        if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(card, anchor);
+        else el.appendChild(card);
+
+        document.getElementById("gk-ol-test-btn").onclick = async function (ev) {
+          ev.stopPropagation();
+          var sub = document.getElementById("gk-ol-sub");
+          sub.textContent = "⏳ Checking laptop Ollama (127.0.0.1:11434)...";
+          var st = await checkLocalOllama();
+          localStorage.setItem("gk_engine_mode", "OLLAMA");
+          useOllama = true;
+          if (st.online) {
+            sub.innerHTML = "<span style='color:#4ade80;'>🟢 CONNECTED! Model: " + st.model + " (Unlimited Active)</span>";
+          } else {
+            sub.innerHTML = "<span style='color:#facc15;'>⚠️ Laptop par Ollama app open karein (CORS ready hai)</span>";
+          }
+        };
+        break;
+      }
+    }
+  }
+  setInterval(patchEngineMonitorModal, 800);
+
+  // 2. UNIFIED CHAT & VOICE ASSISTANT PANEL (DIRECT UNLIMITED OLLAMA + LIVE COMPANY STATUS)
+  function mountAssistant() {
+    if (document.getElementById("gk-asst-fab")) return;
+
+    var fab = document.createElement("button");
+    fab.id = "gk-asst-fab";
+    fab.innerHTML = "💬🎤 Aarav AI Assistant";
+    document.body.appendChild(fab);
+
+    var panel = document.createElement("div");
+    panel.id = "gk-asst-panel";
+    panel.innerHTML =
+      '<div class="gk-asst-head">' +
+        '<div><strong style="color:#facc15;font-size:14px;">👔 Aarav Chat & Voice</strong><div id="gk-asst-eng" style="font-size:10px;color:#4ade80;">🦙 Ollama Unlimited Checking...</div></div>' +
+        '<div style="display:flex;gap:6px;align-items:center;">' +
+          '<select id="gk-asst-agent" style="background:#0f172a;color:#fff;border:1px solid #38bdf8;border-radius:6px;padding:3px 6px;font-size:11px;">' +
+            '<option value="Director Aarav">👔 Aarav</option>' +
+            '<option value="Neon (Tech Lead)">💻 Neon</option>' +
+            '<option value="Priya (HR)">👩‍💼 Priya</option>' +
+            '<option value="Aria (Creative)">🎨 Aria</option>' +
+            '<option value="Finzo (Finance)">💰 Finzo</option>' +
+          '</select>' +
+          '<button id="gk-asst-close" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-weight:700;cursor:pointer;">✕</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="gk-asst-chips">' +
+        '<button data-q="Boss update do: abhi company mein kya ho raha hai?">📊 क्या हो रहा है?</button>' +
+        '<button data-q="Check karke batao kya sab system sahi chal raha hai?">✅ सब सही है?</button>' +
+        '<button data-q="Mere pending tasks aur aaj ki priority batao">📋 पेंडिंग टास्क</button>' +
+        '<button data-q="Poori team (Neon, Aria, Priya, Finzo) ka 1-1 line status do">📣 टीम रिपोर्ट</button>' +
+      '</div>' +
+      '<div id="gk-asst-msgs"></div>' +
+      '<div class="gk-asst-bar">' +
+        '<div class="gk-asst-row">' +
+          '<input id="gk-asst-input" type="text" placeholder="बोलें या लिखें (जैसे: क्या हो रहा है?)..." />' +
+          '<button id="gk-asst-mic" style="background:#10b981;color:#fff;border:none;border-radius:8px;padding:8px 11px;font-weight:700;cursor:pointer;">🎤</button>' +
+          '<button id="gk-asst-send" style="background:#3b82f6;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;">Send</button>' +
+        '</div>' +
+        '<div class="gk-asst-row" style="justify-content:space-between;font-size:11px;">' +
+          '<button id="gk-asst-spk" style="background:#334155;color:#fde047;border:none;border-radius:6px;padding:4px 8px;cursor:pointer;">🔊 Voice: ON</button>' +
+          '<button id="gk-asst-stop" style="background:#334155;color:#fca5a5;border:none;border-radius:6px;padding:4px 8px;cursor:pointer;">🔇 Stop</button>' +
+          '<button id="gk-asst-exp" style="background:#334155;color:#93c5fd;border:none;border-radius:6px;padding:4px 8px;cursor:pointer;">💾 Export</button>' +
+          '<button id="gk-asst-clr" style="background:#334155;color:#cbd5e1;border:none;border-radius:6px;padding:4px 8px;cursor:pointer;">🧹 Clear</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(panel);
+
+    var msgsEl = document.getElementById("gk-asst-msgs");
+    var inp = document.getElementById("gk-asst-input");
+    var engEl = document.getElementById("gk-asst-eng");
+    var agentEl = document.getElementById("gk-asst-agent");
+    var micBtn = document.getElementById("gk-asst-mic");
+
+    var history = [];
+    try { history = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch (e) { history = []; }
+
+    function renderMsgs() {
+      msgsEl.innerHTML = "";
+      if (history.length === 0) {
+        msgsEl.innerHTML = "<div class='gk-msg-a'>नमस्ते Boss! मैं Director Aarav हूँ। अब मैं आपके लैपटॉप के <b>Unlimited Ollama</b> से जुड़ा हूँ — बोलकर या लिखकर पूछें कि कंपनी में क्या हो रहा है!</div>";
+      } else {
+        history.forEach(function (m) {
+          var d = document.createElement("div");
+          d.className = m.role === "user" ? "gk-msg-u" : "gk-msg-a";
+          d.textContent = m.content;
+          msgsEl.appendChild(d);
+        });
+      }
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+    renderMsgs();
+
+    function speak(txt) {
+      if (!autoSpeak || !window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(txt.replace(/[*#_`]/g, "").slice(0, 500));
+      u.lang = "hi-IN"; u.rate = 1.05;
+      window.speechSynthesis.speak(u);
+    }
+
+    async function sendQuery(text) {
+      if (!text || !text.trim()) return;
+      text = text.trim();
+      inp.value = "";
+      history.push({ role: "user", content: text });
+      renderMsgs();
+
+      var typing = document.createElement("div");
+      typing.className = "gk-msg-a";
+      typing.textContent = "⚡ " + agentEl.value + " सोच रहे हैं...";
+      msgsEl.appendChild(typing);
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+
+      var reply = "";
+      var liveSummary = "";
+      try {
+        var stRes = await fetch(API_BASE + "/api/assistant/status");
+        if (stRes.ok) {
+          var stJson = await stRes.json();
+          liveSummary = "Live Company Status: Pending Tasks=" + stJson.pending_count + ", Completed=" + stJson.completed_count +
+            ", Goals=" + (stJson.active_goals || []).map(function(g){ return g.text; }).join("; ");
+        }
+      } catch (e) {}
+
+      // 1. Try Direct Local Ollama FIRST (100% Free, Zero Limit!)
+      var ol = await checkLocalOllama();
+      if (ol.online) {
+        engEl.textContent = "🟢 🦙 Ollama Local (" + ol.model + ") • Unlimited";
+        try {
+          var sys = "Tum " + agentEl.value + " ho, Gautam AI Corporation mein CEO Gautam Sir ke saath kaam karte ho. Natural Hindi/Hinglish mein short, crisp aur honest jawab do. " + liveSummary;
+          var oMsgs = [{ role: "system", content: sys }].concat(history.slice(-8));
+          var oRes = await fetch(OLLAMA_BASE + "/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: ol.model, messages: oMsgs, stream: false })
+          });
+          if (oRes.ok) {
+            var oData = await oRes.json();
+            reply = (oData.message && oData.message.content) ? oData.message.content.trim() : "";
+          }
+        } catch (e) {}
+      } else {
+        engEl.textContent = "🟡 Ollama Offline (Backend Fallback)";
+      }
+
+      // 2. Fallback to Backend /api/assistant/chat if local Ollama is closed
+      if (!reply) {
+        try {
+          var bRes = await fetch(API_BASE + "/api/assistant/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: text, agent: agentEl.value, history: history.slice(-6) })
+          });
+          var bData = await bRes.json();
+          reply = bData.reply || "⚠️ Response nahi mila.";
+          if (bData.engine) engEl.textContent = "⚡ Engine: " + bData.engine;
+        } catch (e) {
+          reply = "⚠️ Local Ollama बंद है। कृपया लैपटॉप पर Ollama ऐप चालू करें।";
+        }
+      }
+
+      history.push({ role: "assistant", content: reply });
+      history = history.slice(-30);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      renderMsgs();
+      speak(reply);
+    }
+
+    fab.onclick = async function () {
+      panel.style.display = panel.style.display === "flex" ? "none" : "flex";
+      if (panel.style.display === "flex") {
+        var ol = await checkLocalOllama();
+        engEl.textContent = ol.online ? ("🟢 🦙 Ollama Local (" + ol.model + ") • Unlimited") : "🔴 Local Ollama बंद है (App खोलें)";
+      }
+    };
+    document.getElementById("gk-asst-close").onclick = function () { panel.style.display = "none"; };
+    document.getElementById("gk-asst-send").onclick = function () { sendQuery(inp.value); };
+    inp.onkeydown = function (e) { if (e.key === "Enter") sendQuery(inp.value); };
+
+    panel.querySelectorAll(".gk-asst-chips button").forEach(function (b) {
+      b.onclick = function () { sendQuery(b.getAttribute("data-q")); };
+    });
+
+    micBtn.onclick = function () {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert("Voice ke liye Chrome ya Edge browser use karein."); return; }
+      window.speechSynthesis.cancel();
+      if (recognition) { try { recognition.abort(); } catch (e) {} }
+      recognition = new SR();
+      recognition.lang = "hi-IN";
+      recognition.onstart = function () { micBtn.textContent = "🔴"; micBtn.style.background = "#ef4444"; };
+      recognition.onresult = function (ev) { sendQuery(ev.results[0][0].transcript); };
+      recognition.onend = function () { micBtn.textContent = "🎤"; micBtn.style.background = "#10b981"; };
+      recognition.start();
+    };
+
+    document.getElementById("gk-asst-spk").onclick = function () {
+      autoSpeak = !autoSpeak;
+      this.textContent = autoSpeak ? "🔊 Voice: ON" : "🔇 Voice: OFF";
+    };
+    document.getElementById("gk-asst-stop").onclick = function () { window.speechSynthesis.cancel(); };
+    document.getElementById("gk-asst-clr").onclick = function () {
+      history = []; localStorage.removeItem(STORAGE_KEY); renderMsgs();
+    };
+    document.getElementById("gk-asst-exp").onclick = function () {
+      var txt = history.map(function (m) { return (m.role === "user" ? "CEO: " : "AI: ") + m.content; }).join("\n\n");
+      var blob = new Blob([txt || "Empty chat"], { type: "text/plain" });
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "aarav_chat_log.txt"; a.click();
+    };
+  }
+
+  document.addEventListener("DOMContentLoaded", mountAssistant);
+  if (document.readyState !== "loading") mountAssistant();
+})();
+</script>
+<!-- /__GAUTAM_OLLAMA_ASSISTANT_V52__ -->
 </body>
 </html>
