@@ -95,14 +95,20 @@ def get_keys_health():
 
 @router.post("/tool")
 def run_quick_tool(req: ToolReq):
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        return {"ok": False, "result": "GEMINI_API_KEY missing in environment."}
+    import requests as _req
+    ollama_url = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    ollama_model = os.getenv("OLLAMA_MODEL", "gemma3:4b").strip()
+    prompt = f"Tool: {req.tool}\nUser Input: {req.prompt}\nGive a crisp, ready-to-use output in Hindi/Hinglish with zero fluff."
     try:
-        from google import genai
-        client = genai.Client(api_key=api_key)
-        prompt = f"Tool: {req.tool}\nUser Input: {req.prompt}\nGive a crisp, ready-to-use output in Hindi/Hinglish with zero fluff."
-        resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-        return {"ok": True, "tool": req.tool, "result": (resp.text or "").strip()}
-    except Exception as e:
-        return {"ok": False, "result": f"Tool error: {e}"}
+        r = _req.post(
+            f"{ollama_url}/api/chat",
+            json={"model": ollama_model, "messages": [{"role": "user", "content": prompt}], "stream": False},
+            timeout=90
+        )
+        if r.status_code == 200:
+            txt = (r.json().get("message", {}).get("content") or "").strip()
+            if txt:
+                return {"ok": True, "engine": f"Ollama ({ollama_model})", "tool": req.tool, "result": txt}
+    except Exception as oe:
+        print("Mega tool Ollama error:", oe)
+    return {"ok": False, "result": f"Ollama ({ollama_url}) offline hai. Laptop par Ollama chalu karein."}

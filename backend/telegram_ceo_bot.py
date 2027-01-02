@@ -260,29 +260,45 @@ def _generate_pdf(title_text: str) -> str:
     return out_path
 
 def _fast_gemini_call(sys_prompt: str, history_list: list, user_text: str) -> str:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY missing")
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=api_key)
+    # UNLIMITED LOCAL OLLAMA ENGINE (PRIMARY)
+    ollama_url = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    ollama_model = os.getenv("OLLAMA_MODEL", "gemma3:4b").strip()
 
-    convo = []
+    messages = [{"role": "system", "content": sys_prompt}]
     for h in history_list[-10:]:
-        role = "user" if h.get("role") == "user" else "model"
-        convo.append(types.Content(role=role, parts=[types.Part.from_text(text=h.get("content", ""))]))
-    convo.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
+        role = "user" if h.get("role") == "user" else "assistant"
+        messages.append({"role": role, "content": h.get("content", "")})
+    messages.append({"role": "user", "content": user_text})
 
-    resp = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=convo,
-        config=types.GenerateContentConfig(
-            system_instruction=sys_prompt,
-            max_output_tokens=2500,
-            temperature=0.7
+    try:
+        r = requests.post(
+            f"{ollama_url}/api/chat",
+            json={"model": ollama_model, "messages": messages, "stream": False},
+            timeout=90
         )
-    )
-    return (resp.text or "").strip()
+        if r.status_code == 200:
+            data = r.json()
+            txt = (data.get("message", {}).get("content") or "").strip()
+            if txt:
+                return txt
+    except Exception as oe:
+        print("Ollama primary warning:", oe)
+
+    # Optional fallback only if Ollama tunnel/server is offline
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if api_key:
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=api_key)
+        convo = [types.Content(role=("user" if h.get("role") == "user" else "model"), parts=[types.Part.from_text(text=h.get("content", ""))]) for h in history_list[-8:]]
+        convo.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
+        resp = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=convo,
+            config=types.GenerateContentConfig(system_instruction=sys_prompt, max_output_tokens=2048, temperature=0.7)
+        )
+        return (resp.text or "").strip()
+    raise RuntimeError(f"Ollama ({ollama_url}) se connect nahi ho paya. Laptop par Ollama chalu karein.")
 
 def _generate_website_file(idea: str) -> str:
     prompt = f"Build a complete, modern, mobile-responsive single-file HTML/CSS/JS website for: {idea}. Return ONLY valid HTML code starting with <!DOCTYPE html> and ending with </html>. No markdown backticks."
