@@ -2,6 +2,7 @@ import os
 import re
 import json
 import time
+import asyncio
 import requests
 from collections import deque
 from fastapi import APIRouter, Request
@@ -9,14 +10,26 @@ from fastapi import APIRouter, Request
 router = APIRouter()
 
 CHAT_MEMORY = {}
+ACTIVE_AGENT = {}
+PROCESSED_UPDATES = deque(maxlen=100)
 OWNER_CHAT_ID = os.getenv("TELEGRAM_OWNER_ID", "").strip()
 BOT_PAUSED = False
 NOTES_FILE = os.path.join("workspace", "ceo_notes.json")
 
+TEAM_ROSTER = {
+    "GAUTAM AI": ("Gautam AI Super-Brain", "CEO ka personal Super-Brain AI aur poori company ka head."),
+    "PRIYA": ("Priya (HR Manager)", "Gautam AI Corporation ki HR Manager. Hiring, team management, attendance, salary aur employee coordination sambhalti hai."),
+    "ALEX": ("Alex (Operations Head)", "Daily tasks, YouTube/business growth aur execution sambhalta hai."),
+    "JARVIS": ("Jarvis (Personal Assistant)", "CEO ka personal assistant, reminders, scheduling aur quick kaam karta hai."),
+    "NEON": ("Neon (Lead Developer)", "Websites, apps, coding, Firebase, Render aur automation sambhalta hai."),
+    "ARIA": ("Aria (Creative Director)", "Thumbnails, video scripts, reels ideas aur branding sambhalti hai."),
+    "FINZO": ("Finzo (Finance Head)", "Budget, revenue, profit-loss aur monetization strategy sambhalta hai.")
+}
+
 def _token() -> str:
     return os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
-def _tg_api(method: str, payload: dict = None, files: dict = None, timeout: int = 25):
+def _tg_api(method: str, payload: dict = None, files: dict = None, timeout: int = 20):
     tok = _token()
     if not tok:
         return None
@@ -44,7 +57,6 @@ def _send_text(chat_id, text: str, reply_markup: dict = None):
     return None
 
 def _send_long_reply(chat_id, wait_id: int, full_text: str):
-    # Split cleanly into chunks of 3800 chars so long scripts never get cut off
     chunks = [full_text[i:i+3800] for i in range(0, len(full_text), 3800)] or ["⚠️ Empty response"]
     if wait_id:
         res = _tg_api("editMessageText", {
@@ -82,9 +94,9 @@ def _send_doc(chat_id, file_path: str, caption: str = "") -> bool:
 def _quick_keyboard():
     return {
         "keyboard": [
-            [{"text": "🎬 /script "}, {"text": "🎨 /thumb New Video"}],
-            [{"text": "💻 /code "}, {"text": "🚀 /plan SaaS Idea"}],
-            [{"text": "📝 /notes"}, {"text": "📊 /status"}, {"text": "🧹 /clear"}]
+            [{"text": "👩‍💼 @priya HR"}, {"text": "🎬 /script "}, {"text": "🎨 /thumb New Video"}],
+            [{"text": "💻 /code "}, {"text": "🚀 /plan SaaS"}, {"text": "📝 /notes"}],
+            [{"text": "📊 /status"}, {"text": "🧹 /clear"}]
         ],
         "resize_keyboard": True,
         "one_time_keyboard": False
@@ -143,7 +155,6 @@ def _generate_hd_thumbnail(title_text: str) -> str:
         font_badge = font_big = font_sub = ImageFont.load_default()
 
     draw.text((105, 97), "GAUTAM AI STUDIO", fill=(255, 255, 255), font=font_badge)
-
     words = clean.upper().split()
     line1, line2 = "", ""
     for w in words:
@@ -155,7 +166,6 @@ def _generate_hd_thumbnail(title_text: str) -> str:
     draw.text((85, 230), line1[:24], fill=(255, 255, 255), font=font_big)
     if line2:
         draw.text((85, 330), line2[:24], fill=(250, 204, 21), font=font_big)
-
     draw.text((85, 580), "Generated 24x7 by Gautam AI Super-Brain", fill=(148, 163, 184), font=font_sub)
     img.save(out_path)
     return out_path
@@ -177,44 +187,204 @@ def _generate_pdf(title_text: str) -> str:
     c.save()
     return out_path
 
-async def _ask_ai(chat_id, agent_name: str, user_text: str, mode: str = "normal") -> str:
+def _detect_agent(chat_id, text: str):
+    low = text.lower().strip()
+    m = re.match(r"^@(\w+)\s*(.*)", text)
+    if m:
+        key = m.group(1).upper()
+        rest = m.group(2).strip() or "Namaste Boss, bataiye kya kaam hai?"
+        if key in TEAM_ROSTER:
+            ACTIVE_AGENT[chat_id] = key
+            return key, rest
+
+    if any(w in low for w in ["priya", "hr se baat", "hr ko bulao", "hr manager"]):
+        ACTIVE_AGENT[chat_id] = "PRIYA"
+        return "PRIYA", text
+    if "alex" in low:
+        ACTIVE_AGENT[chat_id] = "ALEX"
+        return "ALEX", text
+    if "jarvis" in low:
+        ACTIVE_AGENT[chat_id] = "JARVIS"
+        return "JARVIS", text
+    if "neon" in low:
+        ACTIVE_AGENT[chat_id] = "NEON"
+        return "NEON", text
+    if "aria" in low:
+        ACTIVE_AGENT[chat_id] = "ARIA"
+        return "ARIA", text
+    if "finzo" in low:
+        ACTIVE_AGENT[chat_id] = "FINZO"
+        return "FINZO", text
+    if any(w in low for w in ["gautam ai", "super brain", "boss brain"]):
+        ACTIVE_AGENT[chat_id] = "GAUTAM AI"
+        return "GAUTAM AI", text
+
+    return ACTIVE_AGENT.get(chat_id, "GAUTAM AI"), text
+
+def _fast_gemini_call(sys_prompt: str, history_list: list, user_text: str) -> str:
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY missing")
+    from google import genai
+    from google.genai import types
+    client = genai.Client(api_key=api_key)
+
+    convo = []
+    for h in history_list[-8:]:
+        role = "user" if h.get("role") == "user" else "model"
+        convo.append(types.Content(role=role, parts=[types.Part.from_text(text=h.get("content", ""))]))
+    convo.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
+
+    resp = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=convo,
+        config=types.GenerateContentConfig(
+            system_instruction=sys_prompt,
+            max_output_tokens=2048,
+            temperature=0.7
+        )
+    )
+    return (resp.text or "").strip()
+
+async def _process_message(chat_id, text: str):
+    global BOT_PAUSED
+    low = text.lower()
+
+    if low in ["/start", "/menu", "/help"]:
+        _send_text(
+            chat_id,
+            "🧠 Gautam AI Super-Brain v3.1 (Ultra-Fast + Full Team) चालू है!\n\n"
+            "• 👩‍💼 'priya' या 'hr se baat karao' — सीधे HR Priya से बात\n"
+            "• 🎬 /script <टॉपिक> — सीधी पूरी वीडियो स्क्रिप्ट\n"
+            "• 🎨 /thumb <टाइटल> — सीधी HD फोटो\n"
+            "• 💻 /code <काम> — सीधा रेडी कोड\n"
+            "• 🚀 /plan <आइडिया> — 30-दिन का प्लान\n"
+            "• 📝 /note <बात> और /notes — CEO नोट्स\n"
+            "• टीम: @priya @alex @jarvis @neon @aria @finzo",
+            reply_markup=_quick_keyboard()
+        )
+        return
+
+    if low == "/status":
+        cur = TEAM_ROSTER[ACTIVE_AGENT.get(chat_id, "GAUTAM AI")][0]
+        st = "⏸️ PAUSED" if BOT_PAUSED else "🟢 ONLINE (v3.1 Ultra-Fast)"
+        _send_text(chat_id, f"🏢 Gautam AI Corporation\nStatus: {st}\nActive Agent: {cur}\nSaved Notes: {len(_load_notes())}")
+        return
+
+    if low == "/clear":
+        CHAT_MEMORY.pop(chat_id, None)
+        ACTIVE_AGENT[chat_id] = "GAUTAM AI"
+        _send_text(chat_id, "🧹 मेमोरी क्लियर हो गई! अब Gautam AI Super-Brain एक्टिव है।")
+        return
+
+    if low == "/stop":
+        BOT_PAUSED = True
+        _send_text(chat_id, "⏸️ बॉट पॉज़ हो गया। /resume से दोबारा चालू करें।")
+        return
+
+    if low == "/resume":
+        BOT_PAUSED = False
+        _send_text(chat_id, "▶️ बॉट दोबारा चालू हो गया!")
+        return
+
+    if BOT_PAUSED:
+        return
+
+    if low.startswith("/note "):
+        body = text[6:].strip()
+        if body:
+            _save_note(body)
+            _send_text(chat_id, f"📝 नोट सेव हो गया:\n\"{body}\"")
+        return
+
+    if low == "/notes":
+        notes = _load_notes()
+        if not notes:
+            _send_text(chat_id, "📝 कोई नोट सेव नहीं है। लिखें: /note आज शाम वीडियो डालना है")
+        else:
+            lines = [f"{i+1}. [{n['time']}] {n['text']}" for i, n in enumerate(notes[-15:])]
+            _send_text(chat_id, "📝 CEO Saved Notes:\n\n" + "\n".join(lines))
+        return
+
+    if low.startswith("/thumb") or _is_image_request(text):
+        _send_action(chat_id, "upload_photo")
+        wait_id = _send_text(chat_id, "🎨 HD इमेज बन रही है...")
+        try:
+            img_path = await asyncio.to_thread(_generate_hd_thumbnail, text)
+            ok = await asyncio.to_thread(_send_photo, chat_id, img_path, "✅ Boss, aapki HD image ready hai!")
+            _delete_msg(chat_id, wait_id)
+            if not ok:
+                _send_text(chat_id, "⚠️ इमेज अपलोड में दिक्कत आई।")
+        except Exception as e:
+            _send_long_reply(chat_id, wait_id, f"⚠️ इमेज एरर: {e}")
+        return
+
+    if low.startswith("/pdf"):
+        _send_action(chat_id, "upload_document")
+        wait_id = _send_text(chat_id, "📄 PDF बन रही है...")
+        try:
+            title = text[4:].strip() or "Gautam AI Report"
+            pdf_path = await asyncio.to_thread(_generate_pdf, title)
+            ok = await asyncio.to_thread(_send_doc, chat_id, pdf_path, f"📄 {title}")
+            _delete_msg(chat_id, wait_id)
+            if not ok:
+                _send_text(chat_id, "⚠️ PDF अपलोड नहीं हो पाई।")
+        except Exception as e:
+            _send_long_reply(chat_id, wait_id, f"⚠️ PDF एरर: {e}")
+        return
+
+    agent_key, clean_text = _detect_agent(chat_id, text)
+    agent_title, agent_role = TEAM_ROSTER[agent_key]
+
+    mode_hint = "Seedha, tez aur poora jawab do."
+    status_msg = f"⚡ {agent_title} लिख रहे हैं..."
+    if low.startswith("/script") or "script" in low or "स्क्रिप्ट" in low:
+        clean_text = clean_text[7:].strip() if low.startswith("/script") else clean_text
+        mode_hint = "Seedha poori YouTube/Video script likho (Hook, Intro, Main Points, Outro). Koi 'shuru karun kya' mat poocho."
+        status_msg = f"🎬 {agent_title} स्क्रिप्ट लिख रहे हैं..."
+    elif low.startswith("/code"):
+        clean_text = clean_text[5:].strip()
+        mode_hint = "Seedha clean, ready-to-run code do."
+        status_msg = f"💻 {agent_title} कोड लिख रहे हैं..."
+    elif low.startswith("/plan"):
+        clean_text = clean_text[5:].strip()
+        mode_hint = "Seedha 30-day step-by-step execution plan do."
+        status_msg = f"🚀 {agent_title} प्लान बना रहे हैं..."
+
+    _send_action(chat_id, "typing")
+    wait_id = _send_text(chat_id, status_msg)
+
     hist = CHAT_MEMORY.setdefault(chat_id, deque(maxlen=10))
-    history_list = list(hist)
-
-    mode_rules = {
-        "script": "Seedha poori YouTube/Video script likho (Hook, Intro, Main Points with timestamps, Outro/CTA). Koi bhi intro ya 'shuru karun kya' mat likho.",
-        "code": "Seedha clean, ready-to-run code do. Faltu theory ya lamba bhashan mat do.",
-        "plan": "Seedha 30-day step-by-step execution roadmap aur monetization plan do. Koi sawal wapas mat poocho.",
-        "normal": "Seedha kaam ka poora jawab do."
-    }
-
     sys_prompt = (
-        f"Tum {agent_name} ho, Gautam Sir ke personal Super-Brain AI. "
+        f"Tum {agent_title} ho. Role: {agent_role}\n"
+        "Company: Gautam AI Corporation (CEO: Gautam Sir).\n"
+        "Team Members: Priya (HR Manager), Alex (Operations), Jarvis (PA), Neon (Developer), Aria (Creative), Finzo (Finance).\n"
         "STRICT RULES:\n"
-        "1. KABHI BHI 'Bilkul boss, taiyar kar deta hoon', 'Shuru karun kya?', ya 'Kis topic par?' mat bolo.\n"
-        "2. Pehle hi message mein SEEDHA poora content (poori script, poora plan, poora code) likh kar do.\n"
-        "3. Hamesha Hindi/Hinglish mein fast, sharp aur zero-fluff jawab do.\n"
-        f"4. Current Mode: {mode_rules.get(mode, mode_rules['normal'])}"
+        "1. Kabhi mat bolo ki 'mere system mein HR ya team linked nahi hai' — tum khud usi company ki team ke hissa ho.\n"
+        "2. Kabhi 'shuru karun kya?' ya faltu bhashan mat do — pehle hi message mein poora kaam karke do.\n"
+        "3. Hindi/Hinglish mein natural, tez aur poora jawab do.\n"
+        f"4. Task Mode: {mode_hint}"
     )
 
     try:
-        import ai_engine
-        reply, prov, err = await ai_engine.generate_agent_reply(
-            agent_name, sys_prompt, history_list, user_text, voice_mode=False
-        )
-        if not reply:
-            reply = f"⚠️ AI Error: {err or 'No response'}"
+        reply = await asyncio.to_thread(_fast_gemini_call, sys_prompt, list(hist), clean_text)
     except Exception as e:
-        reply = f"⚠️ System Error: {e}"
+        reply = f"⚠️ AI Error: {e}"
 
-    hist.append({"role": "user", "content": user_text})
+    hist.append({"role": "user", "content": clean_text})
     hist.append({"role": "assistant", "content": reply[:1500]})
-    return reply
+    _send_long_reply(chat_id, wait_id, f"🤖 {agent_title}:\n{reply}")
 
 @router.post("/api/telegram/webhook")
 async def telegram_webhook(request: Request):
-    global OWNER_CHAT_ID, BOT_PAUSED
+    global OWNER_CHAT_ID
     data = await request.json()
+    upd_id = data.get("update_id")
+    if upd_id in PROCESSED_UPDATES:
+        return {"ok": True}
+    if upd_id is not None:
+        PROCESSED_UPDATES.append(upd_id)
+
     msg = data.get("message") or data.get("edited_message")
     if not msg:
         return {"ok": True}
@@ -224,135 +394,16 @@ async def telegram_webhook(request: Request):
     if not text:
         return {"ok": True}
 
-    for pref in ["🎬 ", "🎨 ", "💻 ", "🚀 ", "📝 ", "📊 ", "🧹 "]:
+    for pref in ["👩‍💼 ", "🎬 ", "🎨 ", "💻 ", "🚀 ", "📝 ", "📊 ", "🧹 "]:
         if text.startswith(pref):
             text = text[len(pref):].strip()
 
     if not OWNER_CHAT_ID:
         OWNER_CHAT_ID = str(chat_id)
     elif str(chat_id) != str(OWNER_CHAT_ID):
-        _send_text(chat_id, "🔒 Unauthorized: Yeh bot sirf Gautam Sir ke liye locked hai.")
+        asyncio.create_task(asyncio.to_thread(_send_text, chat_id, "🔒 Unauthorized."))
         return {"ok": True}
 
-    low = text.lower()
-
-    if low in ["/start", "/menu", "/help"]:
-        _send_text(
-            chat_id,
-            "🧠 Gautam AI Super-Brain v3.0 (Zero-BS Mode) चालू है!\n\n"
-            "• 🎬 /script <टॉपिक> — सीधी पूरी वीडियो स्क्रिप्ट\n"
-            "• 🎨 /thumb <टाइटल> — सीधी HD फोटो\n"
-            "• 💻 /code <काम> — सीधा रेडी कोड\n"
-            "• 🚀 /plan <आइडिया> — 30-दिन का बिज़नेस प्लान\n"
-            "• 📝 /note <बात> और /notes — CEO पर्सनल नोट्स\n"
-            "• 📄 /pdf <टाइटल> — असली PDF फाइल\n"
-            "• @alex / @neon / @aria / @finzo — टीम से सीधी बात\n"
-            "• /status | /clear | /stop | /resume",
-            reply_markup=_quick_keyboard()
-        )
-        return {"ok": True}
-
-    if low == "/status":
-        mem_cnt = len(CHAT_MEMORY.get(chat_id, []))
-        notes_cnt = len(_load_notes())
-        st = "⏸️ PAUSED" if BOT_PAUSED else "🟢 ONLINE (v3.0 Zero-BS Mode)"
-        _send_text(chat_id, f"🏢 Gautam AI Corporation\nStatus: {st}\nMemory: {mem_cnt} msgs | Saved Notes: {notes_cnt}")
-        return {"ok": True}
-
-    if low == "/clear":
-        CHAT_MEMORY.pop(chat_id, None)
-        _send_text(chat_id, "🧹 चैट मेमोरी क्लियर हो गई! अब नया काम बोलो।")
-        return {"ok": True}
-
-    if low == "/stop":
-        BOT_PAUSED = True
-        _send_text(chat_id, "⏸️ बॉट पॉज़ हो गया। चालू करने के लिए /resume भेजें।")
-        return {"ok": True}
-
-    if low == "/resume":
-        BOT_PAUSED = False
-        _send_text(chat_id, "▶️ बॉट दोबारा चालू हो गया!")
-        return {"ok": True}
-
-    if BOT_PAUSED:
-        return {"ok": True}
-
-    # CEO Notes Vault
-    if low.startswith("/note "):
-        note_body = text[6:].strip()
-        if note_body:
-            _save_note(note_body)
-            _send_text(chat_id, f"📝 नोट सेव हो गया:\n\"{note_body}\"")
-        return {"ok": True}
-
-    if low == "/notes":
-        notes = _load_notes()
-        if not notes:
-            _send_text(chat_id, "📝 अभी कोई नोट सेव नहीं है। सेव करने के लिए लिखें: /note आज शाम को वीडियो डालना है")
-        else:
-            lines = [f"{i+1}. [{n['time']}] {n['text']}" for i, n in enumerate(notes[-15:])]
-            _send_text(chat_id, "📝 CEO Saved Notes:\n\n" + "\n".join(lines))
-        return {"ok": True}
-
-    # Real Image / Thumbnail
-    if low.startswith("/thumb") or _is_image_request(text):
-        _send_action(chat_id, "upload_photo")
-        wait_id = _send_text(chat_id, "🎨 HD इमेज बन रही है, 3 सेकंड रुकें...")
-        try:
-            img_path = _generate_hd_thumbnail(text)
-            ok = _send_photo(chat_id, img_path, caption="✅ Boss, aapki HD image ready hai!")
-            _delete_msg(chat_id, wait_id)
-            if not ok:
-                _send_text(chat_id, "⚠️ इमेज अपलोड में दिक्कत आई।")
-        except Exception as e:
-            _send_long_reply(chat_id, wait_id, f"⚠️ इमेज एरर: {e}")
-        return {"ok": True}
-
-    # Real PDF
-    if low.startswith("/pdf"):
-        _send_action(chat_id, "upload_document")
-        wait_id = _send_text(chat_id, "📄 PDF बन रही है...")
-        try:
-            title = text[4:].strip() or "Gautam AI Report"
-            pdf_path = _generate_pdf(title)
-            ok = _send_doc(chat_id, pdf_path, caption=f"📄 {title}")
-            _delete_msg(chat_id, wait_id)
-            if not ok:
-                _send_text(chat_id, "⚠️ PDF अपलोड नहीं हो पाई।")
-        except Exception as e:
-            _send_long_reply(chat_id, wait_id, f"⚠️ PDF एरर: {e}")
-        return {"ok": True}
-
-    # Detect Smart Modes (/script, /code, /plan)
-    mode = "normal"
-    prompt_text = text
-    status_msg = "⚡ लिख रहा हूँ..."
-
-    if low.startswith("/script"):
-        mode = "script"
-        prompt_text = text[7:].strip() or "AI Business Ideas 2027 par 10 minute ki YouTube script"
-        status_msg = "🎬 पूरी स्क्रिप्ट लिख रहा हूँ..."
-    elif low.startswith("/code"):
-        mode = "code"
-        prompt_text = text[5:].strip() or "Ek simple HTML landing page"
-        status_msg = "💻 कोड तैयार कर रहा हूँ..."
-    elif low.startswith("/plan"):
-        mode = "plan"
-        prompt_text = text[5:].strip() or "AI SaaS Business 30-day launch plan"
-        status_msg = "🚀 30-दिन का प्लान बना रहा हूँ..."
-    elif "script" in low or "स्क्रिप्ट" in low:
-        mode = "script"
-        status_msg = "🎬 पूरी स्क्रिप्ट लिख रहा हूँ..."
-
-    _send_action(chat_id, "typing")
-    wait_id = _send_text(chat_id, status_msg)
-
-    agent = "Gautam AI Super-Brain"
-    m = re.match(r"^@(\w+)\s*(.*)", prompt_text)
-    if m:
-        agent = m.group(1).upper()
-        prompt_text = m.group(2).strip() or "अपना स्टेटस बताओ"
-
-    reply = await _ask_ai(chat_id, agent, prompt_text, mode=mode)
-    _send_long_reply(chat_id, wait_id, reply)
+    # Immediately return 200 OK to Telegram and process in background (Ultra-Fast, zero retries)
+    asyncio.create_task(_process_message(chat_id, text))
     return {"ok": True}
