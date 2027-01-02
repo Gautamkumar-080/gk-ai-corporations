@@ -232,30 +232,49 @@ def _generate_pdf(title_text: str) -> str:
     c.save()
     return out_path
 
+ROLE_ROUTING_RULES = [
+    ("NEON", ["ai kaun", "ai kon", "website", "web", "app", "apk", "code", "coding", "developer", "bug", "error", "server", "render", "firebase", "bot", "एआई", "वेबसाइट", "कोड", "ऐप"]),
+    ("REX", ["automation", "script automate", "powershell", "scrape", "auto"]),
+    ("ARIA", ["thumbnail", "thumb", "design", "poster", "logo", "reel", "reels", "creative", "video", "youtube", "थंबनेल", "वीडियो", "डिजाइन", "पोस्टर"]),
+    ("SOPHIA", ["script", "content", "blog", "caption", "copywriting", "स्क्रिप्ट", "कंटेंट"]),
+    ("FINZO", ["paisa", "paise", "money", "budget", "profit", "loss", "finance", "hisab", "tax", "gst", "price", "revenue", "पैसा", "हिसाब", "बजट", "कमाई"]),
+    ("PRIYA", ["hr", "hiring", "salary", "employee", "staff", "team hire", "leave", "interview", "भर्ती", "सैलरी", "स्टाफ"]),
+    ("ATLAS", ["research", "market", "competitor", "data", "trend", "search", "रिसर्च", "मार्केट"]),
+    ("JARVIS", ["reminder", "schedule", "calendar", "meeting time", "yaad dilana", "रिमाइंडर"]),
+    ("ALEX", ["growth", "marketing", "sales", "client", "customer", "promote", "ads", "ग्रोथ", "सेल्स", "क्लाइंट"]),
+]
+
 def _detect_agent(chat_id, text: str):
     roster = _load_full_team_roster()
     low = text.lower().strip()
+
+    # 1. Explicit @mention
     m = re.match(r"^@(\w+)\s*(.*)", text)
     if m:
         key = m.group(1).upper()
         rest = m.group(2).strip() or "Bataiye Boss, kya kaam hai?"
         if key in roster:
             ACTIVE_AGENT[chat_id] = key
-            return key, rest, roster
+            return key, rest, roster, False
 
-    if any(w in low for w in ["hr se baat", "hr manager", "hr ko bulao"]):
-        ACTIVE_AGENT[chat_id] = "PRIYA"
-        return "PRIYA", text, roster
-
+    # 2. Direct name match
     for key in roster.keys():
         if re.search(rf"\b{re.escape(key.lower())}\b", low):
             ACTIVE_AGENT[chat_id] = key
-            return key, text, roster
+            return key, text, roster, False
+
+    # 3. Smart Role Auto-Routing (User doesn't know employee name)
+    asking_who = any(w in low for w in ["kaun", "kon", "कौन", "kiska", "kisne", "wala", "banata", "dekhta", "sambhalta", "karta", "बनाता", "देखता", "संभालता", "करता"])
+    for agent_key, keywords in ROLE_ROUTING_RULES:
+        if agent_key in roster and any(kw in low for kw in keywords):
+            if asking_who or any(w in low for w in ["baat karao", "bulao", "chahiye", "बात कराओ", "बुलाओ"]):
+                ACTIVE_AGENT[chat_id] = agent_key
+                return agent_key, text, roster, True
 
     cur = ACTIVE_AGENT.get(chat_id, "AARAV")
     if cur not in roster:
         cur = "AARAV"
-    return cur, text, roster
+    return cur, text, roster, False
 
 async def _process_message(chat_id, text: str):
     global BOT_PAUSED
@@ -280,6 +299,52 @@ async def _process_message(chat_id, text: str):
         roster = _load_full_team_roster()
         lines = [f"• @{k.lower()} — {v[0]}" for k, v in roster.items()]
         _send_text(chat_id, f"🏢 Gautam AI Corporation Team ({len(roster)} Active):\n\n" + "\n".join(lines) + "\n\nKisi se bhi baat karne ke liye unka naam ya @name likhein.")
+        return
+
+    if low.startswith("/meeting"):
+        topic = text[8:].strip() or "Agle 30 din mein company revenue kaise badhayein"
+        _send_action(chat_id, "typing")
+        wait_id = _send_text(chat_id, f"🏛️ Boardroom Meeting shuru ho rahi hai: '{topic}'...")
+        prompt = (
+            f"Gautam Sir (CEO) ne Boardroom Meeting bulayi hai. Topic: '{topic}'.\n"
+            "3 employees ki short, sharp aur practical opinion do Hindi/Hinglish mein:\n"
+            "1) 🧠 Aarav (Strategy & Execution)\n"
+            "2) 💻 Neon (Tech / Product build)\n"
+            "3) 💰 Finzo (Cost & Profit)\n"
+            "Aakhir mein 1 clear Final Action Step do."
+        )
+        try:
+            rep = await asyncio.to_thread(_fast_gemini_call, "You are simulating a sharp, zero-fluff executive boardroom meeting for Gautam AI Corporation.", [], prompt)
+        except Exception as e:
+            rep = f"⚠️ Meeting error: {e}"
+        _send_long_reply(chat_id, wait_id, f"🏛️ BOARDROOM MEETING\nTopic: {topic}\n\n{rep}")
+        return
+
+    if low == "/brief":
+        tasks = _load_json(TASKS_FILE, [])
+        notes = _load_json(NOTES_FILE, [])
+        pending = [f"• #{t['id']} {t['text']}" for t in tasks if not t.get("done")]
+        recent_notes = [f"• {n['text']}" for n in notes[-3:]]
+        msg_txt = (
+            f"☀️ CEO BRIEFING ({time.strftime('%d %b %Y, %I:%M %p')})\n\n"
+            f"📋 Pending Tasks ({len(pending)}):\n" + ("\n".join(pending[:8]) if pending else "• Koi pending task nahi hai") +
+            f"\n\n📝 Recent Notes:\n" + ("\n".join(recent_notes) if recent_notes else "• Koi note nahi hai") +
+            "\n\n💡 Tip: Kisi bhi topic par team ki rai lene ke liye /meeting <topic> bhejein."
+        )
+        _send_text(chat_id, msg_txt)
+        return
+
+    if low.startswith("/broadcast "):
+        order = text[11:].strip()
+        if order:
+            _send_action(chat_id, "typing")
+            wait_id = _send_text(chat_id, "📢 Poori team ko CEO order bheja ja raha hai...")
+            prompt = f"CEO Gautam Sir ne poori company ko yeh order diya hai: '{order}'. Aarav, Neon, Aria aur Alex ki taraf se 1-1 line mein sharp acknowledgement aur immediate action likho (Hindi/Hinglish)."
+            try:
+                rep = await asyncio.to_thread(_fast_gemini_call, "You are the team of Gautam AI Corporation responding to a CEO broadcast.", [], prompt)
+            except Exception as e:
+                rep = f"⚠️ Broadcast error: {e}"
+            _send_long_reply(chat_id, wait_id, f"📢 CEO BROADCAST ACKNOWLEDGED:\n\n{rep}")
         return
 
     if low == "/status":
