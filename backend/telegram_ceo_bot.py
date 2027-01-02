@@ -15,6 +15,7 @@ PROCESSED_UPDATES = deque(maxlen=100)
 OWNER_CHAT_ID = os.getenv("TELEGRAM_OWNER_ID", "").strip()
 BOT_PAUSED = False
 NOTES_FILE = os.path.join("workspace", "ceo_notes.json")
+GOALS_FILE = os.path.join("workspace", "company_goals.json")
 
 TEAM_ROSTER = {
     "GAUTAM AI": ("Gautam AI Super-Brain", "CEO ka personal Super-Brain AI aur poori company ka head."),
@@ -345,6 +346,114 @@ async def _process_message(chat_id, text: str):
             except Exception as e:
                 rep = f"⚠️ Broadcast error: {e}"
             _send_long_reply(chat_id, wait_id, f"📢 CEO BROADCAST ACKNOWLEDGED:\n\n{rep}")
+        return
+
+    # --- DIRECTOR FEATURES (v4.3) ---
+    if low.startswith("/delegate "):
+        work = text[10:].strip()
+        if work:
+            _send_action(chat_id, "typing")
+            wait_id = _send_text(chat_id, "👔 Director Aarav सही एम्प्लॉई चुनकर काम सौंप रहे हैं...")
+            # Pick best department owner
+            wlow = work.lower()
+            owner = "Alex (Operations)"
+            for a_key, kws in ROLE_ROUTING_RULES:
+                if any(k in wlow for k in kws):
+                    owner = _load_full_team_roster().get(a_key, (a_key, ""))[0]
+                    break
+            tasks = _load_json(TASKS_FILE, [])
+            tid = len(tasks) + 1
+            tasks.append({"id": tid, "text": f"[{owner}] {work}", "done": False, "time": time.strftime("%d-%b %H:%M")})
+            _save_json(TASKS_FILE, tasks)
+            prompt = (
+                f"Boss (Gautam Sir) ne yeh kaam diya hai: '{work}'. "
+                f"Tumne as Company Director yeh kaam #{tid} bana kar '{owner}' ko assign kar diya hai. "
+                "Ab Boss ko short, crisp Director report do: 1) Kise assign kiya aur kyun, 2) 3 clear execution steps, 3) Expected result."
+            )
+            try:
+                rep = await asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], prompt)
+            except Exception as e:
+                rep = f"✅ Task #{tid} assigned to {owner}.
+(AI Note: {e})"
+            _send_long_reply(chat_id, wait_id, f"👔 DELEGATED BY DIRECTOR AARAV
+📌 Task #{tid} → {owner}
+
+{rep}")
+        return
+
+    if low.startswith("/goal "):
+        g_text = text[6:].strip()
+        if g_text:
+            goals = _load_json(GOALS_FILE, [])
+            goals.append({"id": len(goals) + 1, "text": g_text, "status": "ACTIVE", "time": time.strftime("%d-%b")})
+            _save_json(GOALS_FILE, goals)
+            _send_text(chat_id, f"🎯 Company Goal #{len(goals)} सेट हो गया:
+"{g_text}"
+
+अब मैं और पूरी टीम इस टारगेट के हिसाब से काम करेंगे।")
+        return
+
+    if low == "/goals":
+        goals = _load_json(GOALS_FILE, [])
+        if not goals:
+            _send_text(chat_id, "🎯 अभी कोई Company Goal सेट नहीं है। सेट करने के लिए लिखें:
+/goal इस महीने 5 क्लाइंट लाने हैं")
+        else:
+            lines = [f"🎯 #{g['id']} [{g['time']}] {g['text']}" for g in goals[-10:]]
+            _send_text(chat_id, "🎯 GAUTAM AI CORP — ACTIVE GOALS:
+
+" + "
+".join(lines))
+        return
+
+    if low == "/audit":
+        _send_action(chat_id, "typing")
+        wait_id = _send_text(chat_id, "📊 Director Aarav पूरी कंपनी का हेल्थ ऑडिट कर रहे हैं...")
+        tasks = _load_json(TASKS_FILE, [])
+        goals = _load_json(GOALS_FILE, [])
+        pending = [t["text"] for t in tasks if not t.get("done")]
+        done = [t["text"] for t in tasks if t.get("done")]
+        g_list = [g["text"] for g in goals[-5:]]
+        prompt = (
+            f"Company Audit Data:
+"
+            f"- Active Goals: {g_list or 'None'}
+"
+            f"- Completed Tasks ({len(done)}): {done[-5:] or 'None'}
+"
+            f"- Pending Tasks ({len(pending)}): {pending[:10] or 'None'}
+
+"
+            "As Company Director Aarav, give Gautam Sir (CEO) a sharp, honest Company Health Audit in Hindi/Hinglish: "
+            "1) Health Score (out of 10), 2) Main Bottleneck/Problem, 3) Top 2 Priorities for Today."
+        )
+        try:
+            rep = await asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], prompt)
+        except Exception as e:
+            rep = f"⚠️ Audit error: {e}"
+        _send_long_reply(chat_id, wait_id, f"📊 DIRECTOR'S COMPANY AUDIT
+
+{rep}")
+        return
+
+    if low.startswith("/decide "):
+        d_text = text[8:].strip()
+        if d_text:
+            _send_action(chat_id, "typing")
+            wait_id = _send_text(chat_id, "⚖️ Director Aarav pros, cons, cost aur risk compare कर रहे हैं...")
+            prompt = (
+                f"CEO Decision Dilemma: '{d_text}'.
+"
+                "As Company Director Aarav, compare the options on Cost, Time, Risk, and Profit/ROI in crisp bullet points (Hindi/Hinglish), "
+                "and end with ONE clear, honest Director Recommendation."
+            )
+            try:
+                rep = await asyncio.to_thread(_fast_gemini_call, AARAV_SYSTEM_PROMPT, [], prompt)
+            except Exception as e:
+                rep = f"⚠️ Decision error: {e}"
+            _send_long_reply(chat_id, wait_id, f"⚖️ EXECUTIVE DECISION MATRIX
+
+{rep}")
         return
 
     if low == "/status":
