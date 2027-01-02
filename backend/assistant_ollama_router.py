@@ -121,7 +121,7 @@ def assistant_chat(req: ChatReq):
             from google.genai import types
             client = genai.Client(api_key=g_key)
             resp = client.models.generate_content(
-                model="gemini-2.5-flash-lite",
+                model="gemini-2.5-flash-lite-lite",
                 contents=req.message,
                 config=types.GenerateContentConfig(system_instruction=sys_prompt, max_output_tokens=1000)
             )
