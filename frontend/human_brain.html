@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<!-- __GAUTAM_RENDER_BRIDGE_V3__ -->
+<script>
+(function () {
+  var h = window.location.hostname;
+  if (!h.includes("web.app") && !h.includes("firebaseapp.com")) return;
+  var RENDER = "https://gk-ai-corporations.onrender.com";
+  var ORIGIN = window.location.origin;
+  window.__API_BASE__ = RENDER;
+
+  function rewriteUrl(u) {
+    if (typeof u !== "string") return u;
+    var paths = ["/api/", "/workspace/", "/uploads/", "/office", "/brain", "/rooms", "/hq"];
+    for (var i = 0; i < paths.length; i++) {
+      if (u.startsWith(paths[i])) return RENDER + u;
+      if (u.startsWith(ORIGIN + paths[i])) return u.replace(ORIGIN, RENDER);
+    }
+    return u;
+  }
+
+  var origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      if (typeof input === "string") {
+        input = rewriteUrl(input);
+      } else if (input && typeof input.url === "string") {
+        var nu = rewriteUrl(input.url);
+        if (nu !== input.url) input = new Request(nu, input);
+      }
+    } catch (e) {}
+    return origFetch.call(this, input, init);
+  };
+
+  function fixIframes() {
+    document.querySelectorAll("iframe").forEach(function (f) {
+      var s = f.getAttribute("src");
+      if (s) {
+        var ns = rewriteUrl(s);
+        if (ns !== s) f.setAttribute("src", ns);
+      }
+    });
+  }
+  new MutationObserver(fixIframes).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  document.addEventListener("DOMContentLoaded", fixIframes);
+})();
+</script>
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🧠 CENTRAL HUMAN BRAIN & CEO MASTER VAULT</title>
+<style>
+  :root { --bg:#040712; --card:#0c1326; --border:#1e293b; --cyan:#38bdf8; --purple:#a855f7; --green:#10b981; --amber:#f59e0b; --text:#f1f5f9; --muted:#94a3b8; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',system-ui,sans-serif; }
+  body { background:var(--bg); color:var(--text); min-height:100vh; padding:20px; }
+  .header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:linear-gradient(135deg,#0f172a,#1e1b4b); border:1px solid #312e81; padding:18px 22px; border-radius:16px; margin-bottom:18px; }
+  .header h1 { font-size:20px; color:#c084fc; }
+  .header p { font-size:12px; color:var(--muted); margin-top:3px; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; }
+  .stat { background:rgba(15,23,42,.8); border:1px solid var(--border); padding:8px 14px; border-radius:10px; font-size:12px; }
+  .stat b { color:var(--cyan); font-size:14px; }
+  .grid { display:grid; grid-template-columns:1.25fr 1fr; gap:16px; }
+  @media(max-width:900px){ .grid{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin-bottom:10px; color:var(--cyan); display:flex; justify-content:space-between; align-items:center; }
+  textarea { width:100%; background:#070c1a; color:#fff; border:1px solid #334155; border-radius:12px; padding:12px; font-size:13px; margin-bottom:10px; resize:vertical; }
+  .btn { border:none; border-radius:10px; padding:9px 16px; font-weight:700; font-size:13px; cursor:pointer; }
+  .btn-purple { background:linear-gradient(90deg,#9333ea,#3b82f6); color:#fff; }
+  .btn-sm { padding:5px 10px; font-size:11px; border-radius:7px; }
+  .out-box { background:#070c1a; border:1px solid #1e293b; border-radius:12px; padding:14px; margin-top:12px; font-size:13px; line-height:1.6; white-space:pre-wrap; display:none; }
+  .v-item { background:#070c1a; border:1px solid #1e293b; border-left:3px solid var(--amber); border-radius:10px; padding:11px; margin-bottom:10px; }
+  .v-item b { font-size:13px; color:#fde68a; display:block; word-break:break-all; }
+  .v-item small { color:var(--muted); font-size:11px; }
+  .v-item p { font-size:11px; color:#cbd5e1; margin:6px 0; max-height:52px; overflow:hidden; }
+  .mem-item { background:#070c1a; border-left:3px solid var(--purple); padding:9px 11px; border-radius:8px; margin-bottom:8px; font-size:12px; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>🧠 CENTRAL HUMAN BRAIN & 🔐 CEO MASTER VAULT</h1>
+      <p>एक दिमाग जो पूरी AI टीम को कंट्रोल करता है + हर एम्प्लॉई के काम की पर्सनल CEO कॉपी</p>
+    </div>
+    <div class="stats">
+      <div class="stat">👥 टीम कंट्रोल: <b id="stEmp">-</b></div>
+      <div class="stat">🔐 CEO Vault फाइलें: <b id="stVault">-</b></div>
+      <div class="stat">🧠 मेमोरी लॉग्स: <b id="stMem">-</b></div>
+      <button class="btn btn-sm" style="background:#1e293b;color:#fff" onclick="window.location.href='/'">🏠 3D HQ</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: HUMAN BRAIN CORTEX -->
+    <div>
+      <div class="card">
+        <h2>🧠 Human Brain को ऑर्डर दें (Auto-Control Team)</h2>
+        <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">बस अपना लक्ष्य लिखें — Human Brain खुद सही एम्प्लॉईज़ को चुनेगा, उनसे काम करवाएगा, रिपोर्ट चेक करेगा और आपके CEO Vault में सेव करेगा।</p>
+        <textarea id="brainCmd" rows="3" placeholder="जैसे: मेरे नए YouTube वीडियो के लिए रिसर्च करो, वायरल स्क्रिप्ट लिखो और थंबनेल आइडिया तैयार करो..."></textarea>
+        <button class="btn btn-purple" onclick="runBrain()">⚡ Activate Human Brain</button>
+        <div id="brainOut" class="out-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>🧬 Brain Long-Term Memory (लाइव एक्टिविटी)</h2>
+        <div id="memList" style="max-height:300px;overflow-y:auto">लोड हो रहा है...</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CEO MASTER VAULT -->
+    <div>
+      <div class="card">
+        <h2>
+          <span>🔐 CEO Master Vault (आपका पर्सनल बैकअप)</span>
+          <button class="btn btn-sm" style="background:#38bdf8;color:#040712" onclick="loadVault()">↻ Sync Now</button>
+        </h2>
+        <p style="font-size:11px;color:#94a3b8;margin-bottom:10px">हर एम्प्लॉई का हर काम यहाँ उसके नाम के साथ ऑटो-सेव रहता है।</p>
+        <div id="vaultList" style="max-height:560px;overflow-y:auto">लोड हो रहा है...</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API = (window.location.hostname.includes("web.app") || window.location.hostname.includes("firebaseapp.com"))
+  ? "https://gk-ai-corporations.onrender.com"
+  : window.location.origin;
+
+async function loadStatus() {
+  const r = await fetch(API + "/api/brain/status").then(x => x.json());
+  document.getElementById("stEmp").textContent = r.employees_controlled || 0;
+  document.getElementById("stVault").textContent = r.vault_files_count || 0;
+  document.getElementById("stMem").textContent = r.memory_entries || 0;
+  const ml = document.getElementById("memList");
+  const mems = r.recent_memory || [];
+  ml.innerHTML = mems.length ? mems.map(m => `
+    <div class="mem-item">
+      <b style="color:#c084fc">[${m.agents_used}]</b> <small style="color:#94a3b8">${m.created_at}</small>
+      <div style="margin-top:4px;color:#e2e8f0">${m.summary}</div>
+    </div>
+  `).join("") : "<small style='color:#94a3b8'>अभी कोई मेमोरी लॉग नहीं है। ऊपर पहला ऑर्डर दें!</small>";
+}
+
+async function loadVault() {
+  const r = await fetch(API + "/api/brain/vault").then(x => x.json());
+  const vl = document.getElementById("vaultList");
+  const files = r.files || [];
+  if (!files.length) {
+    vl.innerHTML = "<small style='color:#94a3b8'>CEO Master Vault अभी खाली है। जैसे ही कोई एम्प्लॉई काम करेगा, यहाँ ऑटो-सेव हो जाएगा।</small>";
+    return;
+  }
+  vl.innerHTML = files.map(f => `
+    <div class="v-item">
+      <b>📄 ${f.filename}</b>
+      <small>👤 ${f.employee} • 🕒 ${f.time} • ${f.size_kb} KB</small>
+      <p>${(f.preview || "").replace(/</g, "&lt;")}</p>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="btn btn-sm" style="background:#38bdf8;color:#040712" onclick="viewFile('${f.filename}')">👁 पढ़ें / Copy</button>
+        <button class="btn btn-sm" style="background:#10b981;color:#fff" onclick="sendTg('${f.filename}')">✈ Telegram</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function runBrain() {
+  const command = document.getElementById("brainCmd").value.trim();
+  if (!command) return alert("कृपया कोई ऑर्डर लिखें!");
+  const out = document.getElementById("brainOut");
+  out.style.display = "block";
+  out.textContent = "🧠 Human Brain सोच रहा है और सही एम्प्लॉईज़ से काम करवा रहा है... (10–20 सेकंड)";
+  const r = await fetch(API + "/api/brain/command", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ command })
+  }).then(x => x.json());
+
+  if (!r.ok) { out.textContent = "❌ Error: " + (r.error || "Failed"); return; }
+  let txt = `🧠 THINKING:\n${r.thinking}\n\n👥 DEPLOYED TEAM: ${(r.agents_used || []).join(", ")}\n\n👑 EXECUTIVE VERDICT:\n${r.verdict}\n\n🔐 SAVED TO CEO VAULT: ${r.ceo_vault_file}`;
+  out.textContent = txt;
+  loadStatus();
+  loadVault();
+}
+
+async function viewFile(fname) {
+  const txt = await fetch(`${API}/api/brain/vault/read?filename=${encodeURIComponent(fname)}`).then(r => r.text());
+  try { await navigator.clipboard.writeText(txt); } catch (e) {}
+  alert(`🔐 ${fname}\n(पूरा टेक्स्ट कॉपी हो गया है!)\n\n` + txt.slice(0, 1600));
+}
+
+async function sendTg(fname) {
+  const r = await fetch(API + "/api/brain/vault/telegram", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ filename: fname })
+  }).then(x => x.json());
+  alert(r.ok ? "✅ फाइल आपके Telegram पर भेज दी गई!" : "⚠ Telegram भेजने में दिक्कत आई।");
+}
+
+loadStatus();
+loadVault();
+</script>
+</body>
+</html>

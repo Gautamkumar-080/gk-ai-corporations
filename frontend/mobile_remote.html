@@ -1,6 +1,52 @@
 <!DOCTYPE html>
 <html lang="hi" class="dark">
 <head>
+<!-- __GAUTAM_RENDER_BRIDGE_V3__ -->
+<script>
+(function () {
+  var h = window.location.hostname;
+  if (!h.includes("web.app") && !h.includes("firebaseapp.com")) return;
+  var RENDER = "https://gk-ai-corporations.onrender.com";
+  var ORIGIN = window.location.origin;
+  window.__API_BASE__ = RENDER;
+
+  function rewriteUrl(u) {
+    if (typeof u !== "string") return u;
+    var paths = ["/api/", "/workspace/", "/uploads/", "/office", "/brain", "/rooms", "/hq"];
+    for (var i = 0; i < paths.length; i++) {
+      if (u.startsWith(paths[i])) return RENDER + u;
+      if (u.startsWith(ORIGIN + paths[i])) return u.replace(ORIGIN, RENDER);
+    }
+    return u;
+  }
+
+  var origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      if (typeof input === "string") {
+        input = rewriteUrl(input);
+      } else if (input && typeof input.url === "string") {
+        var nu = rewriteUrl(input.url);
+        if (nu !== input.url) input = new Request(nu, input);
+      }
+    } catch (e) {}
+    return origFetch.call(this, input, init);
+  };
+
+  function fixIframes() {
+    document.querySelectorAll("iframe").forEach(function (f) {
+      var s = f.getAttribute("src");
+      if (s) {
+        var ns = rewriteUrl(s);
+        if (ns !== s) f.setAttribute("src", ns);
+      }
+    });
+  }
+  new MutationObserver(fixIframes).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  document.addEventListener("DOMContentLoaded", fixIframes);
+})();
+</script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Gautam AI — Mobile CEO Remote</title>

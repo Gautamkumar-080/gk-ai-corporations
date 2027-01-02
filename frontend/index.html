@@ -1,6 +1,53 @@
 <!DOCTYPE html>
 <html lang="hi" class="dark">
 <head>
+<!-- __GAUTAM_RENDER_BRIDGE_V3__ -->
+<script>
+(function () {
+  var h = window.location.hostname;
+  if (!h.includes("web.app") && !h.includes("firebaseapp.com")) return;
+  var RENDER = "https://gk-ai-corporations.onrender.com";
+  var ORIGIN = window.location.origin;
+  window.__API_BASE__ = RENDER;
+
+  function rewriteUrl(u) {
+    if (typeof u !== "string") return u;
+    var paths = ["/api/", "/workspace/", "/uploads/", "/office", "/brain", "/rooms", "/hq"];
+    for (var i = 0; i < paths.length; i++) {
+      if (u.startsWith(paths[i])) return RENDER + u;
+      if (u.startsWith(ORIGIN + paths[i])) return u.replace(ORIGIN, RENDER);
+    }
+    return u;
+  }
+
+  var origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      if (typeof input === "string") {
+        input = rewriteUrl(input);
+      } else if (input && typeof input.url === "string") {
+        var nu = rewriteUrl(input.url);
+        if (nu !== input.url) input = new Request(nu, input);
+      }
+    } catch (e) {}
+    return origFetch.call(this, input, init);
+  };
+
+  function fixIframes() {
+    document.querySelectorAll("iframe").forEach(function (f) {
+      var s = f.getAttribute("src");
+      if (s) {
+        var ns = rewriteUrl(s);
+        if (ns !== s) f.setAttribute("src", ns);
+      }
+    });
+  }
+  new MutationObserver(fixIframes).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  document.addEventListener("DOMContentLoaded", fixIframes);
+})();
+</script>
+
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GAUTAM AI CORPORATION — Virtual Company HQ</title>
@@ -594,7 +641,7 @@
             return;
           }
           setCallReply(replyText);
-          setCallHistory(prev => [...prev.slice(-6), { who: curEmp.name.split(" ")[0], text: replyText }]);
+          setCallHistory(prev => [...prev.slice(-6), { who: String(curEmp?.name || "AI").split(" ")[0], text: replyText }]);
           await speakInCall(replyText, res.voice || curEmp.voice);
         } catch (err) {
           setCallError("Connection error: " + err.message);
@@ -664,7 +711,7 @@
         setCallError("");
         setCallMicMuted(false);
         callMicMutedRef.current = false;
-        const firstName = targetEmp.name.split(" ")[0];
+        const firstName = String(targetEmp?.name || "AI").split(" ")[0];
         const greet = `Haan Gautam Sir, ${firstName} bol ${FEMALE_IDS.includes(useId) ? "rahi hoon" : "raha hoon"}. Boliye sir, kya chal raha hai?`;
         setCallReply(greet);
         setCallHistory([{ who: firstName, text: greet }]);
@@ -803,8 +850,8 @@
       const delegateMessage = async (targetId, msgText) => {
         const target = getEmp(targetId);
         setDelegateIdx(null);
-        flash(`${target.name.split(" ")[0]} ko forward kiya ja raha hai...`);
-        const forwarded = `[CEO ne ${emp.name.split(" ")[0]} ki chat se yeh kaam aapko delegate kiya hai]:\n${msgText}`;
+        flash(`${String(target?.name || "AI").split(" ")[0]} ko forward kiya ja raha hai...`);
+        const forwarded = `[CEO ne ${String(emp?.name || "AI").split(" ")[0]} ki chat se yeh kaam aapko delegate kiya hai]:\n${msgText}`;
         setSelectedEmp(targetId);
         try {
           await fetch(`${API}/api/chat/live`, {
@@ -1180,7 +1227,7 @@
 
             {showTaskBox && (
               <div className="px-4 py-2.5 bg-[#111528] border-b border-amber-500/40 flex gap-2 items-center">
-                <input value={taskInput} onChange={e => setTaskInput(e.target.value)} onKeyDown={e => e.key === "Enter" && assignRealTask()} placeholder={`Assign real file task to ${emp.name.split(" ")[0]}...`} className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs outline-none focus:border-amber-500" />
+                <input value={taskInput} onChange={e => setTaskInput(e.target.value)} onKeyDown={e => e.key === "Enter" && assignRealTask()} placeholder={`Assign real file task to ${String(emp?.name || "AI").split(" ")[0]}...`} className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs outline-none focus:border-amber-500" />
                 <button disabled={taskBusy} onClick={assignRealTask} className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold">{taskBusy ? "Working..." : "Run Task"}</button>
               </div>
             )}
@@ -1221,7 +1268,7 @@
                       {m.youtube_view && <YouTubeTrendingCard items={m.youtube_view} />}
                       <div className={`flex items-center justify-between gap-3 text-[10px] pt-1 border-t ${isOwner ? "border-white/15 text-rose-100" : "border-slate-800 text-slate-400"}`}>
                         <div className="flex items-center gap-2">
-                          <span>{isOwner ? "You" : emp.name.split(" ")[0]}</span>
+                          <span>{isOwner ? "You" : String(emp?.name || "AI").split(" ")[0]}</span>
                           {m.created_at && <span>{fmtClock(m.created_at)}</span>}
                           {!isOwner && m.provider && (
                             <span className={`px-1.5 py-0.5 rounded font-semibold uppercase ${m.provider === "pc-live" || m.provider === "yt-live" || m.provider === "pc-photo" ? "bg-emerald-600/20 text-emerald-400" : m.provider === "offline" ? "bg-red-600/20 text-red-400" : "bg-indigo-600/20 text-indigo-300"}`}>
@@ -1259,7 +1306,7 @@
                   </div>
                   <div className="px-3.5 py-2.5 rounded-2xl bg-[#0e1529] border border-slate-800 text-xs text-slate-300 flex items-center gap-2.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce"></span>
-                    <span>{emp.name.split(" ")[0]} reply likh raha hai...</span>
+                    <span>{String(emp?.name || "AI").split(" ")[0]} reply likh raha hai...</span>
                     <button onClick={cancelRequest} className="ml-2 px-2 py-0.5 rounded bg-red-600/30 hover:bg-red-600 text-red-200 text-[10px] font-bold">Cancel</button>
                   </div>
                 </div>
@@ -1310,7 +1357,7 @@
                 value={input}
                 onChange={e => { setInput(e.target.value); e.target.style.height = "42px"; e.target.style.height = Math.min(110, e.target.scrollHeight) + "px"; }}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); } }}
-                placeholder={`Message ${emp.name.split(" ")[0]}...`}
+                placeholder={`Message ${String(emp?.name || "AI").split(" ")[0]}...`}
                 style={{ height: "42px" }}
                 className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-red-500 text-sm outline-none resize-none leading-snug overflow-y-auto"
               />
@@ -4699,5 +4746,6 @@
     }
     ReactDOM.createRoot(document.getElementById("root")).render(<SafeErrorBoundary><App /></SafeErrorBoundary>);
   </script>
+  <script src="/ceo_dock_clean.js?v=15"></script>
 </body>
 </html>

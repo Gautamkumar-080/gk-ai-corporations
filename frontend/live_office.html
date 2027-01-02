@@ -1,6 +1,52 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
+<!-- __GAUTAM_RENDER_BRIDGE_V3__ -->
+<script>
+(function () {
+  var h = window.location.hostname;
+  if (!h.includes("web.app") && !h.includes("firebaseapp.com")) return;
+  var RENDER = "https://gk-ai-corporations.onrender.com";
+  var ORIGIN = window.location.origin;
+  window.__API_BASE__ = RENDER;
+
+  function rewriteUrl(u) {
+    if (typeof u !== "string") return u;
+    var paths = ["/api/", "/workspace/", "/uploads/", "/office", "/brain", "/rooms", "/hq"];
+    for (var i = 0; i < paths.length; i++) {
+      if (u.startsWith(paths[i])) return RENDER + u;
+      if (u.startsWith(ORIGIN + paths[i])) return u.replace(ORIGIN, RENDER);
+    }
+    return u;
+  }
+
+  var origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      if (typeof input === "string") {
+        input = rewriteUrl(input);
+      } else if (input && typeof input.url === "string") {
+        var nu = rewriteUrl(input.url);
+        if (nu !== input.url) input = new Request(nu, input);
+      }
+    } catch (e) {}
+    return origFetch.call(this, input, init);
+  };
+
+  function fixIframes() {
+    document.querySelectorAll("iframe").forEach(function (f) {
+      var s = f.getAttribute("src");
+      if (s) {
+        var ns = rewriteUrl(s);
+        if (ns !== s) f.setAttribute("src", ns);
+      }
+    });
+  }
+  new MutationObserver(fixIframes).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  document.addEventListener("DOMContentLoaded", fixIframes);
+})();
+</script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Virtual Office — Gautam AI Corp</title>
@@ -354,7 +400,7 @@
           const replyText = res.reply || "Ji Gautam Sir!";
           const spd = res.latency_ms ? ` (${(res.latency_ms / 1000).toFixed(2)}s)` : "";
           setLastReply(replyText);
-          setScreenLines(prev => [...prev.slice(-12), { tag: target.name.split(" ")[0].toUpperCase() + spd, text: replyText }]);
+          setScreenLines(prev => [...prev.slice(-12), { tag: String(target?.name || "AI").split(" ")[0].toUpperCase() + spd, text: replyText }]);
           if (res.folder_view) setFolderCard(res.folder_view);
           if (autoVoice) speakText(replyText, res.voice || target.voice);
         } catch (err) {
@@ -634,7 +680,7 @@
                     value={chatInput}
                     onChange={e => setChatInput(e.target.value)}
                     onKeyDown={e => e.key === "Enter" && talkToWorker()}
-                    placeholder={`${selected.name.split(" ")[0]} se seedha baat karein ya command dein...`}
+                    placeholder={`${String(selected?.name || "AI").split(" ")[0]} se seedha baat karein ya command dein...`}
                     className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-red-500 text-xs outline-none"
                   />
                   <button

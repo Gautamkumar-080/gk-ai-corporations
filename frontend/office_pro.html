@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<!-- __GAUTAM_RENDER_BRIDGE_V3__ -->
+<script>
+(function () {
+  var h = window.location.hostname;
+  if (!h.includes("web.app") && !h.includes("firebaseapp.com")) return;
+  var RENDER = "https://gk-ai-corporations.onrender.com";
+  var ORIGIN = window.location.origin;
+  window.__API_BASE__ = RENDER;
+
+  function rewriteUrl(u) {
+    if (typeof u !== "string") return u;
+    var paths = ["/api/", "/workspace/", "/uploads/", "/office", "/brain", "/rooms", "/hq"];
+    for (var i = 0; i < paths.length; i++) {
+      if (u.startsWith(paths[i])) return RENDER + u;
+      if (u.startsWith(ORIGIN + paths[i])) return u.replace(ORIGIN, RENDER);
+    }
+    return u;
+  }
+
+  var origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      if (typeof input === "string") {
+        input = rewriteUrl(input);
+      } else if (input && typeof input.url === "string") {
+        var nu = rewriteUrl(input.url);
+        if (nu !== input.url) input = new Request(nu, input);
+      }
+    } catch (e) {}
+    return origFetch.call(this, input, init);
+  };
+
+  function fixIframes() {
+    document.querySelectorAll("iframe").forEach(function (f) {
+      var s = f.getAttribute("src");
+      if (s) {
+        var ns = rewriteUrl(s);
+        if (ns !== s) f.setAttribute("src", ns);
+      }
+    });
+  }
+  new MutationObserver(fixIframes).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  document.addEventListener("DOMContentLoaded", fixIframes);
+})();
+</script>
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GAUTAM AI CORP — Virtual Office & Skill Studio</title>
+<style>
+  :root { --bg:#050814; --card:#0d1428; --border:#1e293b; --accent:#38bdf8; --green:#10b981; --purple:#a855f7; --text:#f1f5f9; --muted:#94a3b8; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',system-ui,sans-serif; }
+  body { background:var(--bg); color:var(--text); min-height:100vh; padding:20px; }
+  .top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 22px; background:var(--card); border:1px solid var(--border); border-radius:16px; margin-bottom:20px; }
+  .brand h1 { font-size:20px; background:linear-gradient(90deg,#38bdf8,#a855f7); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .brand p { font-size:12px; color:var(--muted); }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+  .tab { background:#111a33; color:var(--text); border:1px solid var(--border); padding:9px 16px; border-radius:10px; cursor:pointer; font-weight:600; font-size:13px; }
+  .tab.active { background:var(--accent); color:#050814; border-color:var(--accent); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:16px; }
+  .room { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; }
+  .room h2 { font-size:15px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; color:var(--accent); }
+  .agent { background:#080d1d; border:1px solid #1e293b; border-radius:12px; padding:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .agent b { font-size:14px; display:block; }
+  .agent small { color:var(--muted); font-size:11px; }
+  .dot { display:inline-block; width:8px; height:8px; background:var(--green); border-radius:50%; margin-right:6px; box-shadow:0 0 8px var(--green); }
+  .btn { border:none; border-radius:8px; padding:7px 12px; font-weight:700; font-size:12px; cursor:pointer; }
+  .btn-blue { background:var(--accent); color:#050814; }
+  .btn-purple { background:var(--purple); color:#fff; }
+  .btn-green { background:var(--green); color:#fff; }
+  .panel { display:none; }
+  .panel.active { display:block; }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:20px; margin-bottom:16px; }
+  input, select, textarea { width:100%; background:#080d1d; color:#fff; border:1px solid #283552; border-radius:10px; padding:10px 12px; margin:8px 0 14px; font-size:13px; }
+  .reply-box { background:#080d1d; border:1px solid #1e293b; border-radius:12px; padding:14px; white-space:pre-wrap; font-size:13px; line-height:1.6; max-height:300px; overflow-y:auto; margin-top:12px; }
+  .skill-item { background:#080d1d; border-left:3px solid var(--purple); padding:12px; border-radius:8px; margin-bottom:10px; }
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; z-index:99; padding:16px; }
+  .modal { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:22px; width:100%; max-width:520px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">
+      <h1>🏢 GAUTAM AI CORPORATION — Virtual Office Pro</h1>
+      <p>4-Room HQ • Live AI Skill Generator • Customer & Performance CRM</p>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('rooms',this)">🏢 Office Rooms</button>
+      <button class="tab" onclick="showTab('skills',this)">⚡ Skill Generator</button>
+      <button class="tab" onclick="showTab('crm',this)">👥 Customer CRM</button>
+      <button class="tab" onclick="window.location.href='/'">🏠 Main HQ</button>
+    </div>
+  </div>
+
+  <!-- TAB 1: 4 VIRTUAL OFFICE ROOMS -->
+  <div id="tab-rooms" class="panel active">
+    <div class="grid" id="roomsGrid">Loading Virtual Office...</div>
+  </div>
+
+  <!-- TAB 2: AI SKILL GENERATOR -->
+  <div id="tab-skills" class="panel">
+    <div class="box">
+      <h2 style="margin-bottom:8px;color:#c084fc">⚡ AI Skill Generator (एजेंट को नई स्किल सिखाएं)</h2>
+      <p style="font-size:12px;color:#94a3b8;margin-bottom:12px">कोई भी स्किल आइडिया लिखें — AI खुद प्रो-लेवल ट्रेनिंग बनाकर आपके एजेंट के दिमाग में सेव कर देगा।</p>
+      <label style="font-size:12px">किस एम्प्लॉई को सिखाना है?</label>
+      <select id="skillAgent">
+        <option value="ALL">🌟 ALL (पूरी 12-मेंबर टीम को)</option>
+      </select>
+      <label style="font-size:12px">नई स्किल का नाम / आइडिया लिखें:</label>
+      <input id="skillIdea" placeholder="जैसे: Viral 3-Second Hook Master, Angry Customer Closer, YouTube CTR Expert..." />
+      <button class="btn btn-purple" onclick="generateSkill()">⚡ Generate & Train Agent</button>
+      <div id="skillStatus" class="reply-box" style="display:none"></div>
+    </div>
+    <div class="box">
+      <h3 style="margin-bottom:12px">📚 सेव की गई AI Skills</h3>
+      <div id="skillsList">लोड हो रहा है...</div>
+    </div>
+  </div>
+
+  <!-- TAB 3: CUSTOMER & PERFORMANCE CRM -->
+  <div id="tab-crm" class="panel">
+    <div class="box">
+      <h2 style="margin-bottom:8px;color:#34d399">👥 Customer & Lead Tracker</h2>
+      <input id="cName" placeholder="कस्टमर का नाम" />
+      <select id="cPlat"><option>Instagram</option><option>YouTube</option><option>Facebook</option><option>WhatsApp</option></select>
+      <input id="cIssue" placeholder="कस्टमर की बात / शिकायत / ऑर्डर डिटेल" />
+      <button class="btn btn-green" onclick="addCustomer()">➕ Add Customer</button>
+    </div>
+    <div class="box">
+      <h3 style="margin-bottom:12px">📋 हाल के कस्टमर रिकॉर्ड्स</h3>
+      <div id="crmList">लोड हो रहा है...</div>
+    </div>
+  </div>
+
+  <!-- QUICK TASK MODAL -->
+  <div class="modal-bg" id="taskModal">
+    <div class="modal">
+      <h3 id="modalTitle" style="color:#38bdf8;margin-bottom:10px">Assign Task</h3>
+      <textarea id="taskInput" rows="3" placeholder="यहाँ अपना ऑर्डर या सवाल लिखें (हिंदी/हिंग्लिश में)..."></textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" style="background:#1e293b;color:#fff" onclick="closeModal()">बंद करें</button>
+        <button class="btn btn-blue" onclick="sendQuickTask()">🚀 Send Order</button>
+      </div>
+      <div id="taskReply" class="reply-box" style="display:none"></div>
+    </div>
+  </div>
+
+<script>
+const API = (window.location.hostname.includes("web.app") || window.location.hostname.includes("firebaseapp.com"))
+  ? "https://gk-ai-corporations.onrender.com"
+  : window.location.origin;
+
+let ACTIVE_AGENT = "ADVISOR";
+const ROOM_MAP = {
+  "👔 Executive Cabin": ["ADVISOR", "CA", "HR", "MANAGER"],
+  "🎬 Creative Studio": ["SCRIPT", "EDITOR", "DESIGN"],
+  "📱 Social War Room": ["INSTA", "YT", "FB", "REPLY"],
+  "🔍 Intelligence & Audit Lab": ["RESEARCH", "AUDIT"]
+};
+
+function showTab(name, btn) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  if (btn) btn.classList.add("active");
+  if (name === "skills") loadSkills();
+  if (name === "crm") loadCRM();
+}
+
+async function loadOffice() {
+  const res = await fetch(API + "/api/office/employees").then(r => r.json());
+  const emps = res.employees || [];
+  const byId = {};
+  const sel = document.getElementById("skillAgent");
+  emps.forEach(e => {
+    byId[e.id] = e;
+    const opt = document.createElement("option");
+    opt.value = e.id;
+    opt.textContent = `${e.name} (${e.designation})`;
+    sel.appendChild(opt);
+  });
+
+  const grid = document.getElementById("roomsGrid");
+  grid.innerHTML = "";
+  for (const [roomName, ids] of Object.entries(ROOM_MAP)) {
+    const cards = ids.map(id => {
+      const e = byId[id] || { id, name: id, designation: "AI Specialist" };
+      return `<div class="agent">
+        <div><b><span class="dot"></span>${e.name}</b><small>${e.designation}</small></div>
+        <button class="btn btn-blue" onclick="openTask('${e.id}','${e.name}')">⚡ Order</button>
+      </div>`;
+    }).join("");
+    grid.innerHTML += `<div class="room"><h2>${roomName}</h2>${cards}</div>`;
+  }
+}
+
+function openTask(id, name) {
+  ACTIVE_AGENT = id;
+  document.getElementById("modalTitle").textContent = `⚡ Order to ${name} (${id})`;
+  document.getElementById("taskInput").value = "";
+  document.getElementById("taskReply").style.display = "none";
+  document.getElementById("taskModal").style.display = "flex";
+}
+function closeModal() { document.getElementById("taskModal").style.display = "none"; }
+
+async function sendQuickTask() {
+  const task = document.getElementById("taskInput").value.trim();
+  if (!task) return;
+  const box = document.getElementById("taskReply");
+  box.style.display = "block";
+  box.textContent = "⏳ AI काम कर रहा है...";
+  const r = await fetch(API + "/api/office/quick-task", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ agent_id: ACTIVE_AGENT, task })
+  }).then(x => x.json());
+  box.textContent = r.reply || "Done!";
+}
+
+async function generateSkill() {
+  const agent_id = document.getElementById("skillAgent").value;
+  const skill_idea = document.getElementById("skillIdea").value.trim();
+  if (!skill_idea) return alert("कृपया स्किल का नाम लिखें!");
+  const st = document.getElementById("skillStatus");
+  st.style.display = "block";
+  st.textContent = "⚡ नई AI Skill जनरेट हो रही है और एजेंट को ट्रेन किया जा रहा है...";
+  const r = await fetch(API + "/api/skills/generate", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ agent_id, skill_idea })
+  }).then(x => x.json());
+  st.textContent = `✅ Skill Ready & Saved (${r.agent_id}):\n\n${r.skill_prompt}`;
+  document.getElementById("skillIdea").value = "";
+  loadSkills();
+}
+
+async function loadSkills() {
+  const r = await fetch(API + "/api/skills/list").then(x => x.json());
+  const list = document.getElementById("skillsList");
+  if (!r.skills || !r.skills.length) { list.innerHTML = "<small style='color:#94a3b8'>अभी कोई कस्टम स्किल नहीं बनी है। ऊपर से पहली स्किल बनाएं!</small>"; return; }
+  list.innerHTML = r.skills.map(s => `
+    <div class="skill-item">
+      <b>⚡ ${s.skill_name}</b> <small style="color:#38bdf8">[${s.agent_id}] • ${s.created_at}</small>
+      <p style="font-size:12px;color:#cbd5e1;margin-top:6px;white-space:pre-wrap">${s.skill_prompt}</p>
+    </div>
+  `).join("");
+}
+
+async function addCustomer() {
+  const name = document.getElementById("cName").value.trim();
+  const platform = document.getElementById("cPlat").value;
+  const issue = document.getElementById("cIssue").value.trim();
+  if (!name || !issue) return;
+  await fetch(API + "/api/crm/customers", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ name, platform, issue, assigned_agent: "REPLY" })
+  });
+  document.getElementById("cName").value = "";
+  document.getElementById("cIssue").value = "";
+  loadCRM();
+}
+
+async function loadCRM() {
+  const r = await fetch(API + "/api/crm/customers").then(x => x.json());
+  const list = document.getElementById("crmList");
+  if (!r.customers || !r.customers.length) { list.innerHTML = "<small style='color:#94a3b8'>अभी कोई कस्टमर रिकॉर्ड नहीं है।</small>"; return; }
+  list.innerHTML = r.customers.map(c => `
+    <div class="agent">
+      <div><b>${c.name} <small style="color:#38bdf8">(${c.platform})</small></b><small>${c.issue}</small></div>
+      <span style="font-size:11px;color:#10b981">${c.status}</span>
+    </div>
+  `).join("");
+}
+
+loadOffice();
+</script>
+  <script src="/ceo_dock_clean.js?v=15"></script>
+</body>
+</html>

@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<!-- __GAUTAM_RENDER_BRIDGE_V3__ -->
+<script>
+(function () {
+  var h = window.location.hostname;
+  if (!h.includes("web.app") && !h.includes("firebaseapp.com")) return;
+  var RENDER = "https://gk-ai-corporations.onrender.com";
+  var ORIGIN = window.location.origin;
+  window.__API_BASE__ = RENDER;
+
+  function rewriteUrl(u) {
+    if (typeof u !== "string") return u;
+    var paths = ["/api/", "/workspace/", "/uploads/", "/office", "/brain", "/rooms", "/hq"];
+    for (var i = 0; i < paths.length; i++) {
+      if (u.startsWith(paths[i])) return RENDER + u;
+      if (u.startsWith(ORIGIN + paths[i])) return u.replace(ORIGIN, RENDER);
+    }
+    return u;
+  }
+
+  var origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      if (typeof input === "string") {
+        input = rewriteUrl(input);
+      } else if (input && typeof input.url === "string") {
+        var nu = rewriteUrl(input.url);
+        if (nu !== input.url) input = new Request(nu, input);
+      }
+    } catch (e) {}
+    return origFetch.call(this, input, init);
+  };
+
+  function fixIframes() {
+    document.querySelectorAll("iframe").forEach(function (f) {
+      var s = f.getAttribute("src");
+      if (s) {
+        var ns = rewriteUrl(s);
+        if (ns !== s) f.setAttribute("src", ns);
+      }
+    });
+  }
+  new MutationObserver(fixIframes).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  document.addEventListener("DOMContentLoaded", fixIframes);
+})();
+</script>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Command HQ v6 — Gautam AI Corp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 99px; }
+    canvas { display: block; outline: none; }
+    @keyframes pulseSoft { 0%,100% { opacity: 0.65; } 50% { opacity: 1; } }
+    .pulse-soft { animation: pulseSoft 1.5s infinite; }
+  </style>
+</head>
+<body class="bg-[#030612] text-slate-100 font-sans overflow-hidden select-none">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    const API = window.location.origin.startsWith("http") ? window.location.origin : "http://127.0.0.1:8000";
+
+    const FEMALE_IDS = ["SOPHIA", "ARIA", "PIXEL", "NOVA", "EMMA"];
+
+    const ZONE_META = {
+      Executive: { label: "Executive Suite", color: 0xef4444, hex: "#ef4444", cx: 0,     cz: -7.6, yaw: 0,          pitch: 0.55, dist: 12.5 },
+      Tech:      { label: "Tech & Dev Bay",  color: 0x38bdf8, hex: "#38bdf8", cx: -10.8, cz: 1.5,  yaw: 0.75,       pitch: 0.55, dist: 13.0 },
+      Creative:  { label: "Creative Studio", color: 0xa855f7, hex: "#a855f7", cx: 10.8,  cz: 1.5,  yaw: -0.75,      pitch: 0.55, dist: 13.0 },
+      Business:  { label: "Business Wing",   color: 0x10b981, hex: "#10b981", cx: 0,     cz: 8.6,  yaw: 0,          pitch: 0.55, dist: 12.5 }
+    };
+
+    const HUMAN_STYLE = {
+      ALEX:     { suit: 0x1e3a8a, shirt: 0xf8fafc, tie: 0xef4444, skin: 0xe0a984, hair: 0x171717, glasses: false },
+      JARVIS:   { suit: 0x334155, shirt: 0xe2e8f0, tie: 0x38bdf8, skin: 0xdba37e, hair: 0x0f172a, glasses: true  },
+      SOPHIA:   { suit: 0x9f1239, shirt: 0xfff1f2, tie: 0xfda4af, skin: 0xefc1a1, hair: 0x3b1f1a, glasses: false },
+      VICTOR:   { suit: 0x3f3f46, shirt: 0xf1f5f9, tie: 0xf97316, skin: 0xd69970, hair: 0x18181b, glasses: false },
+      ETHAN:    { suit: 0x1e293b, shirt: 0xe2e8f0, tie: 0x38bdf8, skin: 0xdfa57f, hair: 0x1f2937, glasses: true  },
+      NEON:     { suit: 0x0f766e, shirt: 0xf0fdfa, tie: 0x2dd4bf, skin: 0xd89c74, hair: 0x0f172a, glasses: true  },
+      LUCAS:    { suit: 0x1d4ed8, shirt: 0xeff6ff, tie: 0x22d3ee, skin: 0xd89b72, hair: 0x171717, glasses: false },
+      ARIA:     { suit: 0x6d28d9, shirt: 0xf5f3ff, tie: 0xc084fc, skin: 0xeab696, hair: 0x2b1b17, glasses: false },
+      SENTINEL: { suit: 0x065f46, shirt: 0xecfdf5, tie: 0x34d399, skin: 0xd4956a, hair: 0x111827, glasses: true  },
+      CYRUS:    { suit: 0x111827, shirt: 0xe2e8f0, tie: 0xf43f5e, skin: 0xdc9f76, hair: 0x09090b, glasses: true  },
+      VISION:   { suit: 0xb91c1c, shirt: 0xfef2f2, tie: 0xfbbf24, skin: 0xdc9f76, hair: 0x111827, glasses: false },
+      PIXEL:    { suit: 0xa21caf, shirt: 0xfdf4ff, tie: 0xf472b6, skin: 0xefc1a1, hair: 0x3f1d2b, glasses: false },
+      RYAN:     { suit: 0x7c2d12, shirt: 0xfff7ed, tie: 0xfb923c, skin: 0xd89b72, hair: 0x1c1917, glasses: false },
+      ATLAS:    { suit: 0x1e40af, shirt: 0xeff6ff, tie: 0x93c5fd, skin: 0xd99d75, hair: 0x1e293b, glasses: true  },
+      NOVA:     { suit: 0x7e22ce, shirt: 0xfaf5ff, tie: 0xf472b6, skin: 0xeab696, hair: 0x2b1b17, glasses: false },
+      REX:      { suit: 0x0e7490, shirt: 0xecfeff, tie: 0x22d3ee, skin: 0xd4956a, hair: 0x111827, glasses: false },
+      LEO:      { suit: 0x155e75, shirt: 0xecfeff, tie: 0x34d399, skin: 0xdfa57f, hair: 0x1f2937, glasses: false },
+      EMMA:     { suit: 0xbe185d, shirt: 0xfff1f2, tie: 0xf9a8d4, skin: 0xefc1a1, hair: 0x3b1f1a, glasses: false },
+      FINZO:    { suit: 0x14532d, shirt: 0xf0fdf4, tie: 0xfacc15, skin: 0xd4956a, hair: 0x1f2937, glasses: true  }
+    };
+
+    const AGENT_APPS = {
+      ALEX:     { app: "HQ Command OS" },     JARVIS:   { app: "CEO Calendar & PC" },
+      SOPHIA:   { app: "HR Skill Matrix" },   VICTOR:   { app: "Operations SOP" },
+      ETHAN:    { app: "Project Roadmap" },   NEON:     { app: "VS Code — FastAPI" },
+      LUCAS:    { app: "Android Studio" },    ARIA:     { app: "Figma Dark UI" },
+      SENTINEL: { app: "QA Test Runner" },    CYRUS:    { app: "Security Vault" },
+      VISION:   { app: "YouTube Studio" },    PIXEL:    { app: "Photoshop 2026" },
+      RYAN:     { app: "CapCut Timeline" },   ATLAS:    { app: "Trend Radar IN" },
+      NOVA:     { app: "Meta Ads & Reels" },  REX:      { app: "Sales CRM Pipe" },
+      LEO:      { app: "B2B Growth Hub" },    EMMA:     { app: "WhatsApp Support" },
+      FINZO:    { app: "Finance & P&L" }
+    };
+
+    const ZONE_TASK_LIBRARY = {
+      Executive: [
+        "आज के टॉप 5 ज़रूरी कामों की प्रायोरिटी लिस्ट बनाओ",
+        "सभी 4 डिपार्टमेंट की आज की शॉर्ट प्रोग्रेस रिपोर्ट तैयार करो",
+        "अगले 7 दिन का कंपनी ग्रोथ और रेवेन्यू रोडमैप लिखो",
+        "क्लाइंट्स को भेजने के लिए प्रोफेशनल व्हाट्सऐप अपडेट ड्राफ्ट करो",
+        "टीम की स्पीड और क्वालिटी बढ़ाने के 3 प्रैक्टिकल आइडिया दो",
+        "KaamNear और YouTube चैनल के लिए आज का डेली प्लान बनाओ"
+      ],
+      Tech: [
+        "FastAPI और React ऐप की स्पीड बढ़ाने के 5 कोड सुधार लिखो",
+        "नए फीचर के लिए क्लीन REST API और SQLite टेबल डिज़ाइन करो",
+        "Android APK/Play Store रिलीज़ के लिए प्री-लॉन्च चेकलिस्ट बनाओ",
+        "API कीज़ और बैकएंड सिक्योरिटी का क्विक ऑडिट नोट लिखो",
+        "डार्क मोड UI को और प्रीमियम बनाने के 4 CSS टिप्स दो",
+        "लैपटॉप के ऑटोमेशन के लिए एक नया पावरशेल शॉर्टकट आइडिया लिखो"
+      ],
+      Creative: [
+        "नए DJ Remix वीडियो के लिए 3 क्लिकी हिंदी टाइटल + 15 SEO टैग्स लिखो",
+        "यूट्यूब शॉर्ट्स के पहले 5 सेकंड का वायरल हुक स्क्रिप्ट बनाओ",
+        "हाई-CTR यूट्यूब थंबनेल के 3 विजुअल और टेक्स्ट कॉन्सेप्ट दो",
+        "30 सेकंड के रील के लिए बीट-सिंक एडिटिंग टाइमलाइन बनाओ",
+        "भारत में अभी ट्रेंड कर रहे 5 वायरल कंटेंट टॉपिक रिसर्च करो",
+        "चैनल डिस्क्रिप्शन और पिन कमेंट के लिए हाई-एंगेजमेंट टेक्स्ट लिखो"
+      ],
+      Business: [
+        "कस्टमर के टॉप 5 सवालों के लिए फ्रेंडली हिंदी-हिंग्लिश रिप्लाई टेम्पलेट बनाओ",
+        "मंथली API बजट और कॉस्ट सेविंग का शॉर्ट ऑडिट नोट बनाओ",
+        "इंस्टाग्राम रील के लिए 3 हाई-सेव हिंग्लिश कैप्शन और हैशटैग लिखो",
+        "वेब और ऐप डेवलपमेंट क्लाइंट्स के लिए शॉर्ट व्हाट्सऐप पिच ड्राफ्ट करो",
+        "कम बजट में Gautam.Dev का इंस्टाग्राम प्रमोशन प्लान लिखो",
+        "नए क्लाइंट को प्रोजेक्ट प्राइसिंग समझाने का क्लियर मैसेज ड्राफ्ट करो"
+      ]
+    };
+
+    const STATE_META = {
+      WORKING: { label: "Real Task Active", badge: "bg-emerald-600/25 text-emerald-300 border-emerald-500/40" },
+      PHONE:   { label: "Using Mobile",     badge: "bg-sky-600/25 text-sky-300 border-sky-500/40" },
+      ROAMING: { label: "Walking Around",   badge: "bg-amber-500/25 text-amber-300 border-amber-500/40" },
+      RELAX:   { label: "Idle · Waiting",   badge: "bg-slate-700/60 text-slate-300 border-slate-600" }
+    };
+
+    function computeDeskLayout(agents) {
+      const grouped = { Executive: [], Tech: [], Creative: [], Business: [] };
+      agents.forEach(a => { (grouped[a.zone] || grouped.Business).push(a); });
+      const positions = {};
+      const placeGrid = (list, cx, cz, cols, sx, sz, rotY) => {
+        list.forEach((a, i) => {
+          const row = Math.floor(i / cols);
+          const col = i % cols;
+          const totalCols = Math.min(cols, list.length - row * cols);
+          positions[a.id] = {
+            x: cx + (col - (totalCols - 1) / 2) * sx,
+            z: cz + (row - 0.5) * sz,
+            rotY,
+            zone: a.zone
+          };
+        });
+      };
+      placeGrid(grouped.Executive, 0, -7.4, 3, 3.7, 3.4, 0);
+      placeGrid(grouped.Tech,     -10.8, 1.5, 2, 3.7, 3.6, Math.PI / 2);
+      placeGrid(grouped.Creative,  10.8, 1.5, 2, 3.7, 3.6, -Math.PI / 2);
+      placeGrid(grouped.Business,  0, 8.4, 3, 3.7, 3.4, Math.PI);
+      return positions;
+    }
+
+    // Procedural Realistic Polished Floor Texture (Warm Dark Wood / Corporate Tile)
+    function createFloorTexture(THREE, themeMode) {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      const isDay = themeMode === "day";
+      const isSun = themeMode === "sunset";
+      ctx.fillStyle = isDay ? "#2c3545" : isSun ? "#251c26" : "#111827";
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Subtle architectural marble/wood tiles
+      const tile = 64;
+      for (let y = 0; y < 512; y += tile) {
+        for (let x = 0; x < 512; x += tile) {
+          const shade = ((x / tile + y / tile) % 2 === 0) ? 0.04 : -0.02;
+          ctx.fillStyle = shade > 0 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.08)";
+          ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2);
+          ctx.strokeStyle = isDay ? "rgba(255,255,255,0.06)" : "rgba(148,163,184,0.07)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x, y, tile, tile);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(14, 12);
+      return tex;
+    }
+
+    // Procedural City Skyline Window Texture for Skyscrapers outside glass walls
+    function createBuildingTex(THREE, isDay, isSun) {
+      const c = document.createElement("canvas");
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = isDay ? "#334155" : isSun ? "#271b2e" : "#0b1120";
+      ctx.fillRect(0, 0, 128, 256);
+      for (let y = 8; y < 248; y += 14) {
+        for (let x = 8; x < 120; x += 16) {
+          const lit = Math.random() > 0.38;
+          if (lit) {
+            ctx.fillStyle = isDay ? "rgba(186,230,253,0.45)" : isSun ? "rgba(253,186,116,0.75)" : (Math.random() > 0.4 ? "rgba(254,240,138,0.75)" : "rgba(56,189,248,0.65)");
+            ctx.fillRect(x, y, 9, 7);
+          }
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function drawRealMonitor(ctx, w, h, appInfo, hexColor, tick, mode, activeTask, lastOut) {
+      ctx.fillStyle = "#040814";
+      ctx.fillRect(0, 0, w, h);
+
+      if (mode !== "WORKING") {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#050b1c"); grad.addColorStop(1, "#0f172a");
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 3; ctx.strokeRect(2, 2, w - 4, h - 4);
+        const tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 30px sans-serif"; ctx.fillText(tm, 80, 62);
+        ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif";
+        ctx.fillText(mode === "PHONE" ? "Idle · Checking Phone" : mode === "ROAMING" ? "Away from Desk" : "Standby · Ready", 64, 88);
+        ctx.fillStyle = hexColor; ctx.fillRect(92, 106, 72, 3);
+        return;
+      }
+
+      ctx.strokeStyle = hexColor; ctx.lineWidth = 3; ctx.strokeRect(2, 2, w - 4, h - 4);
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(3, 3, w - 6, 24);
+      ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(14, 15, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(25, 15, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#10b981"; ctx.beginPath(); ctx.arc(36, 15, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 11px sans-serif"; ctx.fillText(appInfo.app + " — LIVE", 48, 19);
+
+      ctx.fillStyle = "#fbbf24"; ctx.font = "bold 11px sans-serif";
+      ctx.fillText("TASK: " + (activeTask || "Working...").slice(0, 28), 10, 46);
+      const preview = (lastOut || "Processing real AI output...").replace(/\n/g, " ");
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "11px monospace";
+      ctx.fillText(preview.slice(0, 32), 10, 68);
+      ctx.fillText(preview.slice(32, 64), 10, 88);
+      ctx.fillStyle = "#34d399"; ctx.fillText("Saving to Approvals & XP...", 10, 110);
+
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(10, h - 16, w - 20, 6);
+      ctx.fillStyle = "#10b981"; ctx.fillRect(10, h - 16, 20 + ((tick * 24) % (w - 40)), 6);
+    }
+
+    function ThreeRealisticHQ({
+      agents, focusedId, activeZone, talkingId, behaviors, activeTasks,
+      themeMode, autoOrbit, camCmd, onSelectAgent
+    }) {
+      const mountRef = useRef(null);
+      const posMapRef = useRef({});
+      const focusedRef = useRef(focusedId);
+      const talkingRef = useRef(talkingId);
+      const behaviorsRef = useRef(behaviors);
+      const tasksRef = useRef(activeTasks);
+      const agentsRef = useRef(agents);
+      const autoOrbitRef = useRef(autoOrbit);
+
+      // TRUE 360° SPHERICAL ORBIT CAMERA (Works on BOTH Full Office AND Focused Employee!)
+      const orbitRef = useRef({
+        target: [0, 0.8, 0.5],
+        yaw: 0,
+        pitch: 0.58,
+        dist: 24.5,
+        down: false,
+        x: 0,
+        y: 0,
+        moved: false
+      });
+
+      useEffect(() => { talkingRef.current = talkingId; }, [talkingId]);
+      useEffect(() => { behaviorsRef.current = behaviors; }, [behaviors]);
+      useEffect(() => { tasksRef.current = activeTasks; }, [activeTasks]);
+      useEffect(() => { agentsRef.current = agents; }, [agents]);
+      useEffect(() => { autoOrbitRef.current = autoOrbit; }, [autoOrbit]);
+
+      // Update orbit target when focusing an employee or zone
+      useEffect(() => {
+        focusedRef.current = focusedId;
+        if (focusedId && posMapRef.current[focusedId]) {
+          const p = posMapRef.current[focusedId];
+          orbitRef.current.target = [p.x, 1.32, p.z + Math.cos(p.rotY) * 0.25];
+          orbitRef.current.yaw = p.rotY + 0.52;
+          orbitRef.current.pitch = 0.36;
+          orbitRef.current.dist = 3.8;
+        } else if (activeZone && ZONE_META[activeZone]) {
+          const zm = ZONE_META[activeZone];
+          orbitRef.current.target = [zm.cx, 1.1, zm.cz];
+          orbitRef.current.yaw = zm.yaw;
+          orbitRef.current.pitch = zm.pitch;
+          orbitRef.current.dist = zm.dist;
+        } else {
+          orbitRef.current.target = [0, 0.8, 0.5];
+          orbitRef.current.yaw = 0;
+          orbitRef.current.pitch = 0.58;
+          orbitRef.current.dist = 24.5;
+        }
+      }, [focusedId, activeZone, agents.length]);
+
+      // Handle 3D Controller HUD commands (NOW WORKS 360° EVEN WHEN FOCUSED ON AN EMPLOYEE!)
+      useEffect(() => {
+        if (!camCmd || !camCmd.type) return;
+        const t = camCmd.type;
+        const o = orbitRef.current;
+        const minD = focusedRef.current ? 1.8 : 9;
+        const maxD = focusedRef.current ? 9.5 : 35;
+
+        if (t === "zoomIn") o.dist = Math.max(minD, o.dist - (focusedRef.current ? 0.65 : 3.2));
+        else if (t === "zoomOut") o.dist = Math.min(maxD, o.dist + (focusedRef.current ? 0.65 : 3.2));
+        else if (t === "rotLeft") o.yaw += 0.42;
+        else if (t === "rotRight") o.yaw -= 0.42;
+        else if (t === "tiltUp") o.pitch = Math.min(1.38, o.pitch + 0.16);
+        else if (t === "tiltDown") o.pitch = Math.max(0.08, o.pitch - 0.16);
+        else if (t === "topDown") { o.pitch = 1.38; o.dist = focusedRef.current ? 5.2 : 27; }
+        else if (t === "frontFace" && focusedRef.current && posMapRef.current[focusedRef.current]) {
+          // Swing camera right in front of employee's face!
+          const p = posMapRef.current[focusedRef.current];
+          o.yaw = p.rotY + Math.PI;
+          o.pitch = 0.22;
+          o.dist = 2.7;
+        }
+        else if (t === "deskBack" && focusedRef.current && posMapRef.current[focusedRef.current]) {
+          const p = posMapRef.current[focusedRef.current];
+          o.yaw = p.rotY + 0.45;
+          o.pitch = 0.36;
+          o.dist = 3.8;
+        }
+        else if (t === "reset") {
+          o.target = [0, 0.8, 0.5]; o.yaw = 0; o.pitch = 0.58; o.dist = 24.5;
+        }
+      }, [camCmd]);
+
+      // Keyboard WASD / Arrows work 360° everywhere!
+      useEffect(() => {
+        const onKey = (e) => {
+          if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+          const o = orbitRef.current;
+          const minD = focusedRef.current ? 1.8 : 9;
+          const maxD = focusedRef.current ? 9.5 : 35;
+          if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") o.yaw += 0.16;
+          else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") o.yaw -= 0.16;
+          else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") o.dist = Math.max(minD, o.dist - (focusedRef.current ? 0.35 : 1.5));
+          else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") o.dist = Math.min(maxD, o.dist + (focusedRef.current ? 0.35 : 1.5));
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+      }, []);
+
+      useEffect(() => {
+        const container = mountRef.current;
+        if (!container || !window.THREE || !agents.length) return;
+        const THREE = window.THREE;
+
+        const isDay = themeMode === "day";
+        const isSun = themeMode === "sunset";
+        const skyColor = isDay ? 0x38bdf8 : isSun ? 0x2c1635 : 0x050918;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(skyColor);
+        scene.fog = new THREE.FogExp2(skyColor, isDay ? 0.008 : 0.011);
+
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 160);
+        camera.position.set(0, 15.0, 21.0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.innerHTML = "";
+        container.appendChild(renderer.domElement);
+
+        // REALISTIC ARCHITECTURAL LIGHTING
+        scene.add(new THREE.HemisphereLight(isDay ? 0xe0f2fe : isSun ? 0xfdba74 : 0x64748b, 0x0f172a, isDay ? 1.05 : 0.85));
+        const keySun = new THREE.DirectionalLight(isSun ? 0xfb923c : 0xffffff, isDay ? 1.15 : isSun ? 1.0 : 0.75);
+        keySun.position.set(14, 24, 16);
+        keySun.castShadow = true;
+        scene.add(keySun);
+
+        Object.values(ZONE_META).forEach(z => {
+          const pl = new THREE.PointLight(isDay ? 0xf8fafc : z.color, isDay ? 0.45 : 0.9, 18);
+          pl.position.set(z.cx, 5.4, z.cz);
+          scene.add(pl);
+        });
+
+        // 1) REALISTIC POLISHED ARCHITECTURAL FLOOR (NO FAKE WIREFRAME GRID!)
+        const floorTex = createFloorTexture(THREE, themeMode);
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(46, 36),
+          new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.32, metalness: 0.25 })
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // 2) REALISTIC GLASS-TOWER OFFICE WALLS + MULLIONS + CEILING LINEAR LEDS
+        const wallFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: isDay ? 0xbae6fd : 0x38bdf8, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.1 });
+
+        // Perimeter Panoramic Glass Windows (North, West, East)
+        const addGlassWall = (x, z, w, h, ry) => {
+          const wg = new THREE.Group();
+          wg.position.set(x, h / 2, z);
+          wg.rotation.y = ry;
+          wg.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat));
+          // Top & bottom architectural beams
+          const beamTop = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, 0.35), wallFrameMat);
+          beamTop.position.y = h / 2; wg.add(beamTop);
+          const beamBot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, 0.35), wallFrameMat);
+          beamBot.position.y = -h / 2 + 0.25; wg.add(beamBot);
+          // Vertical window mullions
+          for (let mx = -w / 2; mx <= w / 2; mx += 4.5) {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.18, h, 0.28), wallFrameMat);
+            col.position.x = mx; wg.add(col);
+          }
+          scene.add(wg);
+        };
+        addGlassWall(0, -14.8, 42, 7.2, 0);
+        addGlassWall(-21, 0, 30, 7.2, Math.PI / 2);
+        addGlassWall(21, 0, 30, 7.2, -Math.PI / 2);
+
+        // Suspended Modern Ceiling Linear LED Light Bars
+        const ledMat = new THREE.MeshBasicMaterial({ color: isSun ? 0xffedd5 : 0xf8fafc });
+        [-10, 0, 10].forEach(lx => {
+          [-7, 1.5, 8.5].forEach(lz => {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 0.16), ledMat);
+            bar.position.set(lx, 6.8, lz);
+            scene.add(bar);
+          });
+        });
+
+        // 3) 3D CITY SKYLINE OUTSIDE THE WINDOWS!
+        const bTex = createBuildingTex(THREE, isDay, isSun);
+        const bMat = new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.6 });
+        for (let i = 0; i < 34; i++) {
+          const ang = (i / 34) * Math.PI * 1.65 - Math.PI * 0.82;
+          const dist = 30 + (i % 4) * 7;
+          const bh = 12 + (i * 7) % 26;
+          const bw = 3.2 + (i % 3) * 1.6;
+          const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), bMat);
+          bldg.position.set(Math.sin(ang) * dist, bh / 2 - 4, -Math.cos(ang) * dist - 4);
+          scene.add(bldg);
+        }
+
+        // 4) REALISTIC OFFICE DECOR: POTTED PLANTS + CENTER LOUNGE TABLE
+        const addPlant = (px, pz) => {
+          const pg = new THREE.Group();
+          pg.position.set(px, 0, pz);
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.26, 0.65, 14), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }));
+          pot.position.y = 0.32; pg.add(pot);
+          const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+          for (let k = 0; k < 5; k++) {
+            const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), leafMat);
+            leaf.position.set(Math.cos(k * 1.25) * 0.22, 0.92 + (k % 2) * 0.22, Math.sin(k * 1.25) * 0.22);
+            pg.add(leaf);
+          }
+          scene.add(pg);
+        };
+        [[-18.5, -12.5], [18.5, -12.5], [-18.5, 12.5], [18.5, 12.5], [-6.5, -2.5], [6.5, -2.5]].forEach(([x, z]) => addPlant(x, z));
+
+        // Center Executive Lounge Table with Coffee Cups
+        const loungeTable = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.08, 32), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.2 }));
+        loungeTable.position.set(0, 0.72, 0.6); scene.add(loungeTable);
+        const loungeLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.55, 0.7, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 }));
+        loungeLeg.position.set(0, 0.35, 0.6); scene.add(loungeLeg);
+
+        const makeTag = (name, sub, hex) => {
+          const c = document.createElement("canvas");
+          c.width = 260; c.height = 68;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "rgba(6, 11, 25, 0.88)"; ctx.fillRect(2, 2, 256, 64);
+          ctx.strokeStyle = hex; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 256, 64);
+          ctx.fillStyle = hex; ctx.fillRect(2, 2, 8, 64);
+          ctx.fillStyle = "#ffffff"; ctx.font = "bold 22px sans-serif"; ctx.fillText(name.slice(0, 14), 18, 30);
+          ctx.fillStyle = "#94a3b8"; ctx.font = "15px sans-serif"; ctx.fillText(sub.slice(0, 22), 18, 53);
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+          sp.scale.set(1.38, 0.36, 1);
+          return sp;
+        };
+
+        // 4 Zone Carpets (Subtle Executive Rugs)
+        [
+          { key: "Executive", w: 12.8, d: 7.6 },
+          { key: "Tech",      w: 8.8,  d: 11.6 },
+          { key: "Creative",  w: 8.8,  d: 11.6 },
+          { key: "Business",  w: 12.8, d: 7.6 }
+        ].forEach(zp => {
+          const zm = ZONE_META[zp.key];
+          const rug = new THREE.Mesh(
+            new THREE.BoxGeometry(zp.w, 0.04, zp.d),
+            new THREE.MeshStandardMaterial({ color: isDay ? 0x1e293b : 0x0b1224, roughness: 0.85 })
+          );
+          rug.position.set(zm.cx, 0.02, zm.cz);
+          rug.receiveShadow = true;
+          scene.add(rug);
+
+          const zTag = makeTag(zm.label, "GAUTAM AI CORP", zm.hex);
+          zTag.scale.set(3.0, 0.8, 1);
+          zTag.position.set(zm.cx, 4.1, zm.cz);
+          scene.add(zTag);
+        });
+
+        // 5) 19 REALISTIC WORKSTATIONS WITH DESK LAMPS, COFFEE MUGS & 3D HUMANS
+        const layout = computeDeskLayout(agents);
+        posMapRef.current = layout;
+        const clickables = [];
+        const humanActors = [];
+        const liveScreens = [];
+
+        agents.forEach((ag, idx) => {
+          const pos = layout[ag.id];
+          if (!pos) return;
+          const zm = ZONE_META[ag.zone] || ZONE_META.Business;
+          const hs = HUMAN_STYLE[ag.id] || { suit: zm.color, shirt: 0xf8fafc, tie: 0x38bdf8, skin: 0xdfa57f, hair: 0x18181b, glasses: false };
+          const isFemale = FEMALE_IDS.includes(ag.id);
+          const appInfo = AGENT_APPS[ag.id] || { app: ag.designation };
+
+          const g = new THREE.Group();
+          g.position.set(pos.x, 0.04, pos.z);
+          g.rotation.y = pos.rotY;
+
+          // Executive Wood-Top Desk
+          const desk = new THREE.Mesh(
+            new THREE.BoxGeometry(2.38, 0.09, 1.15),
+            new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.38, metalness: 0.15 })
+          );
+          desk.position.set(0, 0.86, 0); desk.castShadow = true; desk.receiveShadow = true;
+          desk.userData = { agentId: ag.id };
+          g.add(desk); clickables.push(desk);
+
+          [-1.06, 1.06].forEach(lx => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.84, 0.96), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 }));
+            leg.position.set(lx, 0.42, 0); g.add(leg);
+          });
+
+          // Desk Prop 1: Coffee Mug
+          const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
+          mug.position.set(0.86, 0.96, 0.25); g.add(mug);
+
+          // Desk Prop 2: Modern Desk Lamp with Warm Glow
+          const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.45, 8), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8 }));
+          lampStem.position.set(-0.92, 1.12, -0.22); g.add(lampStem);
+          const lampHead = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.14, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          lampHead.position.set(-0.88, 1.34, -0.18); lampHead.rotation.z = -0.35; g.add(lampHead);
+
+          // Desk Prop 3: Notebook
+          const nb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.36), new THREE.MeshStandardMaterial({ color: zm.color, roughness: 0.7 }));
+          nb.position.set(-0.78, 0.915, 0.24); nb.rotation.y = 0.15; g.add(nb);
+
+          // Dual Monitors
+          const scrCanvas = document.createElement("canvas");
+          scrCanvas.width = 256; scrCanvas.height = 144;
+          const scrCtx = scrCanvas.getContext("2d");
+          drawRealMonitor(scrCtx, 256, 144, appInfo, zm.hex, idx, "RELAX", "", "");
+          const scrTex = new THREE.CanvasTexture(scrCanvas);
+          liveScreens.push({ id: ag.id, ctx: scrCtx, tex: scrTex, appInfo, hex: zm.hex, offset: idx });
+
+          const monMat = new THREE.MeshBasicMaterial({ map: scrTex });
+          [-0.46, 0.46].forEach((mx, mi) => {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.54, 0.045), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7 }));
+            frame.position.set(mx, 1.32, -0.25); frame.rotation.y = mi === 0 ? 0.15 : -0.15;
+            frame.userData = { agentId: ag.id };
+            g.add(frame); clickables.push(frame);
+            const face = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.48), monMat);
+            face.position.set(0, 0, 0.026); frame.add(face);
+          });
+
+          const kb = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.025, 0.22), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+          kb.position.set(-0.08, 0.92, 0.22); g.add(kb);
+          const mouseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.17), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+          mouseMesh.position.set(0.42, 0.92, 0.22); g.add(mouseMesh);
+
+          // Leather Executive Chair
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.09, 0.66), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 }));
+          seat.position.set(0, 0.52, 0.88); g.add(seat);
+          const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.28, 0.48, 12), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8 }));
+          chairBase.position.set(0, 0.24, 0.88); g.add(chairBase);
+          const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.95, 0.09), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45 }));
+          chairBack.position.set(0, 1.02, 1.22); g.add(chairBack);
+
+          // SCULPTED REALISTIC 3D HUMAN EMPLOYEE (Smooth Anatomy + Painted Face + Forward Elbows!)
+          const human = new THREE.Group();
+          human.position.set(0, 0.56, 0.86);
+
+          const pantMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
+          const shoeMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.4, metalness: 0.2 });
+          const suitMat = new THREE.MeshStandardMaterial({ color: hs.suit, roughness: 0.52 });
+          const skinMat = new THREE.MeshStandardMaterial({ color: hs.skin, roughness: 0.58 });
+
+          const makeLeg = (lx) => {
+            const hip = new THREE.Group();
+            hip.position.set(lx, 0.04, 0);
+            const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.074, 0.38, 14), pantMat);
+            thigh.position.set(0, -0.19, 0); hip.add(thigh);
+            const knee = new THREE.Group(); knee.position.set(0, -0.38, 0); hip.add(knee);
+            const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.36, 14), pantMat);
+            calf.position.set(0, -0.18, 0); knee.add(calf);
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.22), shoeMat);
+            shoe.position.set(0, -0.37, -0.05); knee.add(shoe);
+            return { hip, knee };
+          };
+          const leftLegObj = makeLeg(-0.12);
+          const rightLegObj = makeLeg(0.12);
+          const leftLeg = leftLegObj.hip;
+          const rightLeg = rightLegObj.hip;
+          human.add(leftLeg); human.add(rightLeg);
+
+          const upper = new THREE.Group();
+          human.add(upper);
+
+          // Sculpted Tapered Pelvis + Waist + Chest (NO Box!)
+          const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.16, 16), pantMat);
+          pelvis.scale.set(1.15, 1, 0.72); pelvis.position.set(0, 0.10, 0); upper.add(pelvis);
+
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.48, 18), suitMat);
+          torso.scale.set(1.18, 1, 0.68); torso.position.set(0, 0.42, 0);
+          torso.userData = { agentId: ag.id };
+          upper.add(torso); clickables.push(torso);
+
+          // Blazer Collar & Shirt V-Neck + Tie
+          const shirtFront = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.04, 0.28, 12), new THREE.MeshStandardMaterial({ color: hs.shirt }));
+          shirtFront.scale.set(1.1, 1, 0.25); shirtFront.position.set(0, 0.50, -0.13); upper.add(shirtFront);
+          const tieMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.26, 8), new THREE.MeshStandardMaterial({ color: hs.tie }));
+          tieMesh.scale.set(1, 1, 0.3); tieMesh.position.set(0, 0.46, -0.145); upper.add(tieMesh);
+
+          [-0.25, 0.25].forEach(sx => {
+            const sh = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 14), suitMat);
+            sh.position.set(sx, 0.61, 0); upper.add(sh);
+          });
+
+          // Neck
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.075, 0.13, 14), skinMat);
+          neck.position.set(0, 0.72, 0); upper.add(neck);
+
+          // Realistic Sculpted Head with Painted Face Texture (Eyes, Brows, Nose, Mouth)
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.90, 0); upper.add(headGroup);
+
+          const fc = document.createElement("canvas");
+          fc.width = 256; fc.height = 128;
+          const fctx = fc.getContext("2d");
+          fctx.fillStyle = "#" + hs.skin.toString(16).padStart(6, "0");
+          fctx.fillRect(0, 0, 256, 128);
+          // Subtle facial features centered at front (-Z maps to U=0.75 on SphereGeometry)
+          const cx = 192;
+          fctx.fillStyle = "#1e1b18";
+          fctx.fillRect(cx - 20, 48, 12, 3); fctx.fillRect(cx + 8, 48, 12, 3); // eyebrows
+          fctx.fillStyle = "#ffffff";
+          fctx.beginPath(); fctx.ellipse(cx - 14, 58, 6, 4, 0, 0, Math.PI * 2); fctx.fill();
+          fctx.beginPath(); fctx.ellipse(cx + 14, 58, 6, 4, 0, 0, Math.PI * 2); fctx.fill();
+          fctx.fillStyle = "#111827";
+          fctx.beginPath(); fctx.arc(cx - 14, 58, 3, 0, Math.PI * 2); fctx.fill();
+          fctx.beginPath(); fctx.arc(cx + 14, 58, 3, 0, Math.PI * 2); fctx.fill();
+          fctx.strokeStyle = "rgba(80,45,25,0.45)"; fctx.lineWidth = 2;
+          fctx.beginPath(); fctx.moveTo(cx, 58); fctx.lineTo(cx - 2, 71); fctx.lineTo(cx + 3, 72); fctx.stroke(); // nose
+          fctx.strokeStyle = isFemale ? "#be185d" : "#8c4a38"; fctx.lineWidth = 3;
+          fctx.beginPath(); fctx.arc(cx, 78, 9, 0.15, Math.PI - 0.15); fctx.stroke(); // natural smile
+
+          const headMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.165, 24, 20),
+            new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(fc), roughness: 0.55 })
+          );
+          headMesh.scale.set(0.88, 1.06, 0.94); headMesh.userData = { agentId: ag.id };
+          headGroup.add(headMesh); clickables.push(headMesh);
+
+          // Sculpted Hair
+          const hairMat = new THREE.MeshStandardMaterial({ color: hs.hair, roughness: 0.72 });
+          const topHair = new THREE.Mesh(new THREE.SphereGeometry(0.172, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.54), hairMat);
+          topHair.scale.set(0.90, 1.06, 0.98); topHair.position.set(0, 0.025, 0.01); headGroup.add(topHair);
+          if (isFemale) {
+            const backHair = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.30, 14), hairMat);
+            backHair.position.set(0, -0.09, 0.08); headGroup.add(backHair);
+          }
+
+          // Articulated Smooth Arms with Elbow Joint (positive X rotation moves arm FORWARD toward -Z!)
+          const makeArm = (side) => {
+            const armG = new THREE.Group();
+            armG.position.set(side * 0.27, 0.60, 0);
+            const upperA = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.050, 0.28, 12), suitMat);
+            upperA.position.set(0, -0.14, 0); armG.add(upperA);
+            const elbow = new THREE.Group(); elbow.position.set(0, -0.27, 0); armG.add(elbow);
+            const foreA = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.040, 0.26, 12), suitMat);
+            foreA.position.set(0, -0.13, 0); elbow.add(foreA);
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), skinMat);
+            hand.scale.set(0.9, 1.15, 0.7); hand.position.set(0, -0.27, 0); elbow.add(hand);
+            elbow.rotation.x = 0.65; // Natural forward elbow bend toward desk!
+            return armG;
+          };
+          const leftArm = makeArm(-1);
+          const rightArm = makeArm(1);
+          upper.add(leftArm); upper.add(rightArm);
+
+          const phoneMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.14, 0.012), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          phoneMesh.position.set(0, 0.44, -0.34); phoneMesh.rotation.x = -0.45; phoneMesh.visible = false;
+          upper.add(phoneMesh);
+
+          g.add(human);
+
+          const tag = makeTag(String(ag?.name || "AI").split(" ")[0], ag.designation, zm.hex);
+          tag.position.set(0, 2.25, 0.35); tag.userData = { agentId: ag.id };
+          g.add(tag); clickables.push(tag);
+
+          scene.add(g);
+          humanActors.push({ id: ag.id, human, upper, headGroup, leftArm, rightArm, leftLeg, rightLeg, phoneMesh, mouseMesh, phase: idx * 1.15 });
+        });
+
+        // 360° POINTER ORBIT + SCROLL ZOOM + CLICK PICKING (NEVER BLOCKED ON FOCUSED EMPLOYEE!)
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const onDown = (e) => { orbitRef.current.down = true; orbitRef.current.x = e.clientX; orbitRef.current.y = e.clientY; orbitRef.current.moved = false; };
+        const onMove = (e) => {
+          const o = orbitRef.current;
+          if (!o.down) return;
+          const dx = e.clientX - o.x;
+          const dy = e.clientY - o.y;
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) o.moved = true;
+          o.x = e.clientX; o.y = e.clientY;
+          o.yaw -= dx * 0.0065;
+          o.pitch = Math.max(0.08, Math.min(1.38, o.pitch + dy * 0.005));
+        };
+        const onWheel = (e) => {
+          const o = orbitRef.current;
+          const minD = focusedRef.current ? 1.8 : 9;
+          const maxD = focusedRef.current ? 9.5 : 35;
+          const step = focusedRef.current ? 0.003 : 0.012;
+          o.dist = Math.max(minD, Math.min(maxD, o.dist + e.deltaY * step));
+        };
+        const onUp = (e) => {
+          const moved = orbitRef.current.moved;
+          orbitRef.current.down = false;
+          if (moved) return;
+          const rect = renderer.domElement.getBoundingClientRect();
+          mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouse, camera);
+          const hits = raycaster.intersectObjects(clickables, false);
+          if (hits.length > 0 && hits[0].object.userData?.agentId) {
+            onSelectAgent(hits[0].object.userData.agentId);
+          }
+        };
+
+        renderer.domElement.addEventListener("pointerdown", onDown);
+        renderer.domElement.addEventListener("wheel", onWheel, { passive: true });
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+
+        const onResize = () => {
+          if (!container) return;
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+        };
+        window.addEventListener("resize", onResize);
+
+        let scrTick = 0;
+        const scrIv = setInterval(() => {
+          scrTick++;
+          liveScreens.forEach(s => {
+            const mode = behaviorsRef.current[s.id] || "RELAX";
+            const tsk = tasksRef.current[s.id] || "";
+            const agObj = agentsRef.current.find(x => x.id === s.id);
+            drawRealMonitor(s.ctx, 256, 144, s.appInfo, s.hex, scrTick + s.offset, mode, tsk, agObj?.last_output || "");
+            s.tex.needsUpdate = true;
+          });
+        }, 700);
+
+        const lookCur = new THREE.Vector3(0, 0.8, 0.5);
+        const clock = new THREE.Clock();
+        let rafId = 0;
+
+        const animate = () => {
+          rafId = requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          const o = orbitRef.current;
+
+          if (autoOrbitRef.current && !o.down) {
+            o.yaw += focusedRef.current ? 0.008 : 0.003;
+          }
+
+          // Compute smooth 360° spherical camera position around o.target!
+          const tx = o.target[0], ty = o.target[1], tz = o.target[2];
+          const cx = tx + Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist;
+          const cy = Math.max(0.7, ty + Math.sin(o.pitch) * o.dist);
+          const cz = tz + Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist;
+
+          camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.10);
+          lookCur.lerp(new THREE.Vector3(tx, ty, tz), 0.12);
+          camera.lookAt(lookCur);
+
+          humanActors.forEach(h => {
+            const mode = behaviorsRef.current[h.id] || "RELAX";
+            const isTalk = talkingRef.current === h.id;
+            h.upper.position.y = Math.sin(t * 2.0 + h.phase) * 0.01;
+            h.phoneMesh.visible = (mode === "PHONE");
+
+            if (mode === "ROAMING") {
+              const ang = t * 0.6 + h.phase;
+              const rx = Math.sin(ang) * 1.15;
+              const rz = 1.65 + Math.cos(ang) * 0.45;
+              h.human.position.x += (rx - h.human.position.x) * 0.06;
+              h.human.position.z += (rz - h.human.position.z) * 0.06;
+              h.human.position.y += (0.64 - h.human.position.y) * 0.08;
+              h.human.rotation.y = Math.atan2(Math.cos(ang) * 1.15, -Math.sin(ang) * 0.45);
+              h.leftLeg.rotation.x = Math.sin(t * 4.8 + h.phase) * 0.42;
+              h.rightLeg.rotation.x = -Math.sin(t * 4.8 + h.phase) * 0.42;
+              h.leftArm.rotation.x = -Math.sin(t * 4.8 + h.phase) * 0.32;
+              h.rightArm.rotation.x = Math.sin(t * 4.8 + h.phase) * 0.32;
+              h.headGroup.rotation.x = 0.02;
+              h.headGroup.rotation.y = Math.sin(t * 0.8 + h.phase) * 0.25;
+            } else {
+              h.human.position.x += (0 - h.human.position.x) * 0.1;
+              h.human.position.z += (0.86 - h.human.position.z) * 0.1;
+              h.human.position.y += (0.56 - h.human.position.y) * 0.1;
+              h.human.rotation.y += (0 - h.human.rotation.y) * 0.1;
+              h.leftLeg.rotation.x = 1.42;
+              h.rightLeg.rotation.x = 1.42;
+
+              if (mode === "WORKING") {
+                h.leftArm.rotation.x = 0.72 + Math.sin(t * 14 + h.phase) * 0.06;
+                h.rightArm.rotation.x = 0.72 + Math.cos(t * 11 + h.phase) * 0.06;
+                h.mouseMesh.position.x = 0.42 + Math.sin(t * 3.5 + h.phase) * 0.04;
+                h.headGroup.rotation.x = 0.08;
+                h.headGroup.rotation.y = Math.sin(t * 0.7 + h.phase) * 0.15;
+              } else if (mode === "PHONE") {
+                h.leftArm.rotation.x = 0.55;
+                h.rightArm.rotation.x = 0.58 + Math.sin(t * 2.8 + h.phase) * 0.03;
+                h.headGroup.rotation.x = 0.34;
+                h.headGroup.rotation.y = Math.sin(t * 0.6 + h.phase) * 0.08;
+              } else {
+                h.leftArm.rotation.x = 0.18;
+                h.rightArm.rotation.x = 0.18;
+                h.headGroup.rotation.x = -0.04;
+                h.headGroup.rotation.y = Math.sin(t * 0.4 + h.phase) * 0.25;
+              }
+            }
+            if (isTalk) {
+              h.headGroup.rotation.y = 0.35 + Math.sin(t * 3.5) * 0.12;
+              h.headGroup.rotation.x = Math.sin(t * 8.0) * 0.07;
+            }
+          });
+
+          renderer.render(scene, camera);
+        };
+        animate();
+
+        return () => {
+          cancelAnimationFrame(rafId);
+          clearInterval(scrIv);
+          window.removeEventListener("resize", onResize);
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          renderer.dispose();
+        };
+      }, [agents.length, themeMode]);
+
+      return <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />;
+    }
+
+    function CommandHQv6() {
+      const [tab, setTab] = useState("office3d");
+      const [data, setData] = useState({
+        auto_send_locked: true, audit_score: 77, audit_grade: "B",
+        pending_count: 0, approved_count: 0, agents: [], approvals: [], audits: [], campaigns: []
+      });
+
+      const [focusedId, setFocusedId] = useState(null);
+      const [panelOpen, setPanelOpen] = useState(false);
+      const [activeZone, setActiveZone] = useState(null);
+      const [drawerTab, setDrawerTab] = useState("tasks");
+
+      const [themeMode, setThemeMode] = useState("night"); // night | day | sunset
+      const [autoOrbit, setAutoOrbit] = useState(false);
+      const [tourOn, setTourOn] = useState(false);
+      const [deptBusy, setDeptBusy] = useState(false);
+      const [camCmd, setCamCmd] = useState({ type: "", ts: 0 });
+      const [cleanMode, setCleanMode] = useState(false);
+      const [ambienceOn, setAmbienceOn] = useState(false);
+
+      const [behaviors, setBehaviors] = useState({});
+      const [activeTasks, setActiveTasks] = useState({});
+      const [checkedTasks, setCheckedTasks] = useState({});
+      const [queueProgress, setQueueProgress] = useState(null);
+      const [busy, setBusy] = useState(false);
+
+      const [talkLogs, setTalkLogs] = useState({});
+      const [talkInput, setTalkInput] = useState("");
+      const [talkBusy, setTalkBusy] = useState(false);
+      const [autoVoice, setAutoVoice] = useState(true);
+      const [handsFree, setHandsFree] = useState(false);
+      const [voicePhase, setVoicePhase] = useState("idle");
+      const [talkingId, setTalkingId] = useState(null);
+      const [heardTxt, setHeardTxt] = useState("");
+
+      const [customTask, setCustomTask] = useState("");
+      const [globalTarget, setGlobalTarget] = useState("ALEX");
+      const [globalCmd, setGlobalCmd] = useState("");
+      const [newSkillName, setNewSkillName] = useState("");
+      const [skillPrompt, setSkillPrompt] = useState("");
+      const [teaching, setTeaching] = useState(false);
+      const [brainData, setBrainData] = useState(null);
+      const [viewWorkFile, setViewWorkFile] = useState(null);
+      const [ctrlOpen, setCtrlOpen] = useState(true);
+      const [newCamp, setNewCamp] = useState({ name: "", platform: "YouTube", owner: "Aryan (YouTube Manager)", goal: "" });
+      const [vaultItems, setVaultItems] = useState([]);
+      const [vaultKind, setVaultKind] = useState("all");
+      const [vaultEmp, setVaultEmp] = useState("ALL");
+      const [vaultQ, setVaultQ] = useState("");
+      const [social, setSocial] = useState(null);
+      const [igUid, setIgUid] = useState("");
+      const [igTok, setIgTok] = useState("");
+      const [ytPath, setYtPath] = useState("");
+      const [mobStat, setMobStat] = useState(null);
+      const [tgTok, setTgTok] = useState("");
+      const [tgChat, setTgChat] = useState("");
+      const [waId, setWaId] = useState("");
+      const [waTok, setWaTok] = useState("");
+      const [toast, setToast] = useState("");
+
+      const audioRef = useRef(null);
+      const recRef = useRef(null);
+      const ambRef = useRef(null);
+      const handsFreeRef = useRef(false);
+      const focusedIdRef = useRef(null);
+      const silenceRef = useRef(null);
+      const bufRef = useRef("");
+      const talkEndRef = useRef(null);
+
+      useEffect(() => { handsFreeRef.current = handsFree; }, [handsFree]);
+      useEffect(() => { focusedIdRef.current = focusedId; }, [focusedId]);
+      useEffect(() => { talkEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [talkLogs, focusedId, heardTxt]);
+
+      const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 3000); };
+      const fireCam = (type) => setCamCmd({ type, ts: Date.now() });
+
+      // Soft Realistic Office Ambience Sound (Web Audio filtered pink noise — zero external files!)
+      const toggleAmbience = () => {
+        if (ambienceOn) {
+          if (ambRef.current) { try { ambRef.current.close(); } catch {} ambRef.current = null; }
+          setAmbienceOn(false);
+          return;
+        }
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const bufSize = ctx.sampleRate * 2;
+          const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+          const out = buffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < bufSize; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + w * 0.029;
+            b1 = 0.985 * b1 + w * 0.032;
+            b2 = 0.950 * b2 + w * 0.048;
+            out[i] = (b0 + b1 + b2) * 0.05;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buffer; src.loop = true;
+          const flt = ctx.createBiquadFilter();
+          flt.type = "lowpass"; flt.frequency.value = 380;
+          const gain = ctx.createGain(); gain.gain.value = 0.35;
+          src.connect(flt); flt.connect(gain); gain.connect(ctx.destination);
+          src.start();
+          ambRef.current = ctx;
+          setAmbienceOn(true);
+        } catch {}
+      };
+      useEffect(() => () => { if (ambRef.current) try { ambRef.current.close(); } catch {} }, []);
+
+      const loadState = async () => {
+        try {
+          const r = await fetch(`${API}/api/hq/state`).then(x => x.json());
+          setData(r);
+          setBehaviors(prev => {
+            const next = { ...prev };
+            const idlePool = ["RELAX", "PHONE", "ROAMING", "RELAX", "PHONE"];
+            (r.agents || []).forEach((a, i) => { if (!next[a.id]) next[a.id] = idlePool[i % idlePool.length]; });
+            return next;
+          });
+        } catch {}
+      };
+      useEffect(() => { loadState(); }, []);
+
+      const loadVault = async () => {
+        try {
+          const r = await fetch(`${API}/api/vault/items`).then(x => x.json());
+          setVaultItems(r.items || []);
+        } catch {}
+      };
+      const loadSocial = async () => {
+        try {
+          const s = await fetch(`${API}/api/social/status`).then(x => x.json());
+          setSocial(s);
+          if (!igUid && s?.instagram?.user_id) setIgUid(s.instagram.user_id);
+          if (!ytPath && s?.youtube_upload?.client_secret_path) setYtPath(s.youtube_upload.client_secret_path);
+          const ms = await fetch(`${API}/api/mobile/status`).then(x => x.json());
+          setMobStat(ms);
+          if (!tgChat && ms?.telegram_chat_id) setTgChat(ms.telegram_chat_id);
+          if (!waId && ms?.wa_phone_id) setWaId(ms.wa_phone_id);
+        } catch {}
+      };
+      useEffect(() => { loadVault(); loadSocial(); }, []);
+      useEffect(() => { if (tab === "approvals") loadVault(); if (tab === "social") loadSocial(); }, [tab]);
+
+
+      useEffect(() => {
+        const iv = setInterval(() => {
+          setBehaviors(prev => {
+            const idleIds = Object.keys(prev).filter(id => prev[id] !== "WORKING");
+            if (!idleIds.length) return prev;
+            const next = { ...prev };
+            const pool = ["RELAX", "PHONE", "ROAMING"];
+            for (let k = 0; k < Math.min(3, idleIds.length); k++) {
+              const pick = idleIds[Math.floor(Math.random() * idleIds.length)];
+              next[pick] = pool[Math.floor(Math.random() * pool.length)];
+            }
+            return next;
+          });
+        }, 9000);
+        return () => clearInterval(iv);
+      }, []);
+
+      const activeAgent = data.agents.find(a => a.id === focusedId) || null;
+      const activeApp = activeAgent ? (AGENT_APPS[activeAgent.id] || { app: activeAgent.designation }) : null;
+      const activeMode = activeAgent ? (behaviors[activeAgent.id] || "RELAX") : "RELAX";
+      const curTalk = activeAgent ? (talkLogs[activeAgent.id] || []) : [];
+
+      const getCombinedTasks = (ag) => ag ? Array.from(new Set([...(ag.preset_tasks || []), ...(ZONE_TASK_LIBRARY[ag.zone] || [])])) : [];
+
+      const focusAgent = (id, openDrawer = true) => {
+        setFocusedId(id); setGlobalTarget(id); setPanelOpen(openDrawer); setDrawerTab("tasks");
+      };
+
+      const stepAgent = (dir) => {
+        if (!data.agents.length) return;
+        const idx = data.agents.findIndex(a => a.id === focusedId);
+        const nextIdx = idx < 0 ? 0 : (idx + dir + data.agents.length) % data.agents.length;
+        focusAgent(data.agents[nextIdx].id, panelOpen);
+      };
+
+      const stopVoice = () => {
+        if (silenceRef.current) { clearTimeout(silenceRef.current); silenceRef.current = null; }
+        if (audioRef.current) { try { audioRef.current.pause(); } catch {} audioRef.current = null; }
+        if (recRef.current) { try { recRef.current.onend = null; recRef.current.stop(); } catch {} recRef.current = null; }
+        setVoicePhase("idle"); setTalkingId(null);
+      };
+
+      const speakReply = (text, voice, empId) => new Promise(async (resolve) => {
+        if (!autoVoice || !text) return resolve();
+        stopVoice(); setVoicePhase("speaking"); setTalkingId(empId);
+        try {
+          const fd = new FormData(); fd.append("text", text); fd.append("voice", voice || "hi-IN-MadhurNeural");
+          const blob = await fetch(`${API}/api/voice/natural-tts`, { method: "POST", body: fd }).then(r => r.blob());
+          const audio = new Audio(URL.createObjectURL(blob));
+          audioRef.current = audio;
+          audio.onended = () => {
+            audioRef.current = null; setVoicePhase("idle"); setTalkingId(null); resolve();
+            if (handsFreeRef.current && focusedIdRef.current === empId) setTimeout(() => startMicTalk(empId), 260);
+          };
+          audio.onerror = () => { setVoicePhase("idle"); setTalkingId(null); resolve(); };
+          await audio.play();
+        } catch { setVoicePhase("idle"); setTalkingId(null); resolve(); }
+      });
+
+      const sendHumanTalk = async (agentObj, messageText) => {
+        const target = agentObj || activeAgent;
+        const msg = (messageText !== undefined ? messageText : talkInput).trim();
+        if (!target || !msg || talkBusy) return;
+        stopVoice();
+        if (messageText === undefined) setTalkInput("");
+        setHeardTxt(""); setTalkBusy(true);
+
+        const nowT = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setTalkLogs(prev => ({ ...prev, [target.id]: [...(prev[target.id] || []), { who: "you", text: msg, time: nowT }] }));
+
+        const mNow = behaviors[target.id] || "RELAX";
+        const desc = mNow === "WORKING" ? `abhi computer par real task kar raha hoon: ${activeTasks[target.id] || "work"}`
+          : mNow === "PHONE" ? "abhi koi kaam nahi tha toh mobile chala raha tha"
+          : mNow === "ROAMING" ? "abhi thoda break lekar office mein ghoom raha tha"
+          : "abhi aaram se seat par baitha hoon, aapke kaam ka wait kar raha hoon";
+
+        try {
+          const res = await fetch(`${API}/api/hq/agent/${target.id}/talk`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: msg, active_app: (AGENT_APPS[target.id]?.app || target.designation), current_task: desc })
+          }).then(r => r.json());
+          const reply = res.reply || "Haan Gautam Sir, boliye!";
+          const rt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          setTalkLogs(prev => ({ ...prev, [target.id]: [...(prev[target.id] || []), { who: "agent", text: reply, time: rt }] }));
+          setTalkBusy(false);
+          await speakReply(reply, res.voice || target.voice, target.id);
+        } catch { setTalkBusy(false); flash("बात करने में दिक्कत आई"); }
+      };
+
+      const startMicTalk = async (empIdOverride = null) => {
+        const targetId = empIdOverride || focusedIdRef.current;
+        const targetObj = data.agents.find(a => a.id === targetId);
+        if (!targetObj) return;
+        stopVoice();
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { flash("माइक Chrome/Edge में चलता है"); return; }
+        try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); }
+        catch { flash("माइक परमिशन दें"); return; }
+        const rec = new SR(); rec.lang = "hi-IN"; rec.continuous = true; rec.interimResults = true;
+        bufRef.current = ""; setHeardTxt(""); setVoicePhase("listening");
+        rec.onresult = (e) => {
+          let full = "";
+          for (let i = 0; i < e.results.length; i++) full += e.results[i][0].transcript + " ";
+          const cleaned = full.trim(); bufRef.current = cleaned; setHeardTxt(cleaned);
+          if (silenceRef.current) clearTimeout(silenceRef.current);
+          if (cleaned.length >= 2) silenceRef.current = setTimeout(() => { if (bufRef.current.trim()) finishMicTalk(targetObj, bufRef.current.trim()); }, 1750);
+        };
+        rec.onend = () => setVoicePhase(v => v === "listening" ? "idle" : v);
+        recRef.current = rec; rec.start();
+      };
+
+      const finishMicTalk = (targetObj = null, overrideTxt = null) => {
+        if (silenceRef.current) { clearTimeout(silenceRef.current); silenceRef.current = null; }
+        if (recRef.current) { try { recRef.current.onend = null; recRef.current.stop(); } catch {} recRef.current = null; }
+        const txt = (overrideTxt ?? bufRef.current ?? heardTxt ?? "").trim();
+        bufRef.current = ""; setHeardTxt(""); setVoicePhase("idle");
+        if (txt) sendHumanTalk(targetObj || activeAgent, txt);
+      };
+
+      const runTaskList = async (agentId, taskArr) => {
+        const list = (taskArr || []).map(x => x.trim()).filter(Boolean);
+        if (!agentId || !list.length || busy) return;
+        setBusy(true);
+        setBehaviors(prev => ({ ...prev, [agentId]: "WORKING" }));
+        for (let i = 0; i < list.length; i++) {
+          const curT = list[i];
+          setActiveTasks(prev => ({ ...prev, [agentId]: curT }));
+          setQueueProgress({ current: i + 1, total: list.length, title: curT });
+          try {
+            const r = await fetch(`${API}/api/hq/agent/${agentId}/command`, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ command: curT })
+            }).then(x => x.json());
+            setData(r);
+          } catch {}
+        }
+        setBusy(false); setQueueProgress(null);
+        setCheckedTasks(prev => ({ ...prev, [agentId]: [] }));
+        setBehaviors(prev => ({ ...prev, [agentId]: "RELAX" }));
+        setActiveTasks(prev => ({ ...prev, [agentId]: "" }));
+        flash(`✅ ${list.length} टास्क पूरे! आउटपुट सेव हो गया + XP बढ़ा!`);
+      };
+
+      const toggleTaskCheck = (agentId, taskStr) => {
+        setCheckedTasks(prev => {
+          const cur = prev[agentId] || [];
+          return { ...prev, [agentId]: cur.includes(taskStr) ? cur.filter(x => x !== taskStr) : [...cur, taskStr] };
+        });
+      };
+
+      const saveCustomTaskToPreset = async (agentObj, taskText, runNow = false) => {
+        const txt = (taskText || "").trim();
+        if (!agentObj || !txt) return;
+        const nextPresets = Array.from(new Set([txt, ...(agentObj.preset_tasks || [])])).slice(0, 12);
+        const r = await fetch(`${API}/api/hq/agent/${agentObj.id}/tasks`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tasks: nextPresets })
+        }).then(x => x.json());
+        setData(r); setCustomTask(""); flash("कस्टम टास्क जुड़ गया!");
+        if (runNow) await runTaskList(agentObj.id, [txt]);
+      };
+
+
+      // Auto HQ Tour: smoothly cycles across all 4 departments every 6 seconds
+      useEffect(() => {
+        if (!tourOn) return;
+        const zones = ["Executive", "Tech", "Creative", "Business"];
+        let idx = 0;
+        setFocusedId(null); setPanelOpen(false); setActiveZone(zones[0]);
+        const iv = setInterval(() => {
+          idx = (idx + 1) % zones.length;
+          setFocusedId(null); setPanelOpen(false); setActiveZone(zones[idx]);
+        }, 6000);
+        return () => clearInterval(iv);
+      }, [tourOn]);
+
+      // 1-Click Department Mission: assigns a focused goal to every employee in the chosen department
+      const runDepartmentMission = async (zoneName) => {
+        const z = zoneName || activeZone;
+        if (!z) { flash("पहले ऊपर से कोई एक डिपार्टमेंट (Executive/Tech/Creative/Business) चुनें!"); return; }
+        const goal = prompt(`${z} डिपार्टमेंट की पूरी टीम को क्या मिशन देना है?`, `${z} टीम के लिए आज का टॉप एक्शन प्लान और डिलीवरेबल तैयार करो`);
+        if (!goal || !goal.trim() || deptBusy) return;
+        const members = data.agents.filter(a => a.zone === z);
+        if (!members.length) return;
+        setDeptBusy(true);
+        flash(`⚡ ${z} के सभी ${members.length} एम्प्लॉई काम पर लग गए!`);
+        setBehaviors(prev => {
+          const n = { ...prev };
+          members.forEach(m => { n[m.id] = "WORKING"; });
+          return n;
+        });
+        setActiveTasks(prev => {
+          const n = { ...prev };
+          members.forEach(m => { n[m.id] = goal.trim(); });
+          return n;
+        });
+        for (const m of members) {
+          try {
+            const r = await fetch(`${API}/api/hq/agent/${m.id}/command`, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ command: `[${z} Team Mission] ${goal.trim()}` })
+            }).then(x => x.json());
+            setData(r);
+          } catch {}
+          setBehaviors(prev => ({ ...prev, [m.id]: "RELAX" }));
+          setActiveTasks(prev => ({ ...prev, [m.id]: "" }));
+        }
+        setDeptBusy(false);
+        flash(`✅ ${z} डिपार्टमेंट का मिशन पूरा! सभी फाइलें Work Vault में सेव हो गईं।`);
+      };
+
+      // CEO Broadcast: sends 1 order to the lead of all 4 departments simultaneously
+      const runCeoBroadcast = async () => {
+        const msg = prompt("पूरी कंपनी (चारों डिपार्टमेंट हेड) को क्या ब्रॉडकास्ट ऑर्डर देना है?", "आज की प्रायोरिटी: YouTube ग्रोथ और क्लाइंट सेल्स का शॉर्ट प्लान बनाओ");
+        if (!msg || !msg.trim() || deptBusy) return;
+        const leads = ["Executive", "Tech", "Creative", "Business"]
+          .map(z => data.agents.find(a => a.zone === z))
+          .filter(Boolean);
+        setDeptBusy(true);
+        flash(`📢 चारों डिपार्टमेंट हेड (${leads.length}) को ऑर्डर भेज दिया गया!`);
+        for (const ld of leads) {
+          setBehaviors(p => ({ ...p, [ld.id]: "WORKING" }));
+          setActiveTasks(p => ({ ...p, [ld.id]: msg.trim() }));
+          try {
+            const r = await fetch(`${API}/api/hq/agent/${ld.id}/command`, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ command: `[CEO Broadcast] ${msg.trim()}` })
+            }).then(x => x.json());
+            setData(r);
+          } catch {}
+          setBehaviors(p => ({ ...p, [ld.id]: "RELAX" }));
+          setActiveTasks(p => ({ ...p, [ld.id]: "" }));
+        }
+        setDeptBusy(false);
+        flash("✅ चारों डिपार्टमेंट हेड की रिपोर्ट Work Vault में सेव हो गई!");
+      };
+
+      const setAllIdleMode = (mode) => {
+        const next = {}; data.agents.forEach(a => { next[a.id] = mode; });
+        setBehaviors(next); setActiveTasks({}); flash(`पूरी टीम ${mode} मोड पर है`);
+      };
+
+
+      const loadBrain = async (aid) => {
+        if (!aid) return;
+        try {
+          const b = await fetch(`${API}/api/hq/agent/${aid}/brain`).then(r => r.json());
+          setBrainData(b);
+          setViewWorkFile(null);
+        } catch {}
+      };
+
+      useEffect(() => {
+        if (focusedId) loadBrain(focusedId);
+      }, [focusedId, data.approvals.length]);
+
+      const teachFromPrompt = async (aid) => {
+        if (!aid || !skillPrompt.trim() || teaching) return;
+        setTeaching(true);
+        flash("AI प्रॉम्प्ट पढ़कर नया स्किल अपने दिमाग में सेव कर रहा है...");
+        try {
+          const r = await fetch(`${API}/api/hq/agent/${aid}/teach-prompt`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: skillPrompt.trim() })
+          }).then(x => x.json());
+          if (r.ok) {
+            setSkillPrompt("");
+            setBrainData(r.brain_data);
+            await loadState();
+            flash(`🧠 नया स्किल सीख लिया: ${r.skill_name} (+35 XP)!`);
+          }
+        } catch {
+          flash("स्किल सिखाने में दिक्कत आई");
+        }
+        setTeaching(false);
+      };
+
+      const openAgentFolder = async (aid) => {
+        await fetch(`${API}/api/hq/agent/${aid}/open-folder`, { method: "POST" });
+        flash("एम्प्लॉई का पर्सनल फोल्डर PC में खुल गया!");
+      };
+
+      const openWorkFilePreview = async (aid, fname) => {
+        try {
+          const r = await fetch(`${API}/api/hq/agent/${aid}/work/${encodeURIComponent(fname)}`).then(x => x.json());
+          setViewWorkFile(r);
+        } catch {}
+      };
+
+      const teachOrUpgradeSkill = async (agentId, skillName) => {
+        if (!agentId || !skillName.trim()) return;
+        const r = await fetch(`${API}/api/hq/agent/${agentId}/skill`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ skill_name: skillName.trim(), action: "teach" })
+        }).then(x => x.json());
+        setData(r); setNewSkillName(""); flash(r.message || "Skill updated!");
+      };
+
+      const actApproval = async (id, status) => {
+        const r = await fetch(`${API}/api/hq/approvals/${id}/action`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }).then(x => x.json());
+        setData(r);
+      };
+      const toggleAudit = async (id) => {
+        const r = await fetch(`${API}/api/hq/audits/${id}/toggle`, { method: "POST" }).then(x => x.json());
+        setData(r);
+      };
+      const addCampaign = async () => {
+        if (!newCamp.name.trim()) return;
+        const r = await fetch(`${API}/api/hq/campaigns/add`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newCamp) }).then(x => x.json());
+        setData(r); setNewCamp({ name: "", platform: "YouTube", owner: "Aryan (YouTube Manager)", goal: "" });
+      };
+
+      const selectedTaskList = activeAgent ? (checkedTasks[activeAgent.id] || []) : [];
+
+      return (
+        <div className="h-screen flex flex-col bg-[#030612] text-slate-100 overflow-hidden relative">
+          {toast && (
+            <div className="fixed top-14 right-5 z-50 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-2xl border border-emerald-400/40 max-w-md">
+              {toast}
+            </div>
+          )}
+
+          {/* TOP BAR */}
+          <header className="px-3.5 py-2 bg-[#070d1e] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                ["office3d",  `3D HQ (${data.agents.length})`],
+                ["audit",     `Audit (${data.audit_grade}·${data.audit_score})`],
+                ["campaigns", `Campaigns (${data.campaigns.length})`],
+                ["approvals", `📂 Work Vault (${vaultItems.length})`],
+                ["social",    "🔗 Insta & YT"],
+                ["team",      "Skills & Roster"]
+              ].map(([k, lbl]) => (
+                <button key={k} onClick={() => setTab(k)}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition ${tab === k ? "bg-red-600 text-white shadow shadow-red-600/30" : "bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-600"}`}>
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {tab === "office3d" && (
+                <>
+                  <button onClick={() => setThemeMode(m => m === "night" ? "day" : m === "day" ? "sunset" : "night")}
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">
+                    {themeMode === "night" ? "🌃 Night City" : themeMode === "day" ? "☀ Daylight" : "🌅 Sunset"}
+                  </button>
+                  <button onClick={toggleAmbience}
+                    className={`px-2.5 py-1.5 rounded-xl font-bold ${ambienceOn ? "bg-sky-600 text-white" : "bg-slate-800 hover:bg-slate-700 text-slate-300"}`}>
+                    {ambienceOn ? "🎧 Ambience ON" : "🎧 Ambience"}
+                  </button>
+                  <button onClick={() => setCleanMode(c => !c)}
+                    className={`px-2.5 py-1.5 rounded-xl font-bold ${cleanMode ? "bg-indigo-600 text-white" : "bg-slate-800 hover:bg-slate-700"}`}>
+                    {cleanMode ? "Show UI" : "Clean 3D"}
+                  </button>
+                  {focusedId && (
+                    <button onClick={() => { stopVoice(); setFocusedId(null); setPanelOpen(false); }}
+                      className="px-2.5 py-1.5 rounded-xl bg-red-600/80 hover:bg-red-600 text-white font-bold">
+                      Exit Desk
+                    </button>
+                  )}
+                </>
+              )}
+              <button onClick={() => { setAutoVoice(v => !v); if (autoVoice) stopVoice(); }}
+                className={`px-2.5 py-1.5 rounded-xl font-bold ${autoVoice ? "bg-emerald-600/25 border border-emerald-500/40 text-emerald-300" : "bg-slate-800 text-slate-400"}`}>
+                {autoVoice ? "🔊 Voice" : "🔇 Mute"}
+              </button>
+              <button onClick={loadState} className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold" title="Refresh">↻</button>
+            </div>
+          </header>
+
+          {/* TAB 1: REALISTIC 3D GLASS-TOWER HQ WITH FULL 360° ORBIT */}
+          {tab === "office3d" && (
+            <div className="flex-1 relative overflow-hidden">
+              <ThreeRealisticHQ
+                agents={data.agents}
+                focusedId={focusedId}
+                activeZone={activeZone}
+                talkingId={talkingId}
+                behaviors={behaviors}
+                activeTasks={activeTasks}
+                themeMode={themeMode}
+                autoOrbit={autoOrbit}
+                camCmd={camCmd}
+                onSelectAgent={(id) => focusAgent(id, true)}
+              />
+
+              {/* TOP-LEFT ZONE BAR */}
+              {!cleanMode && (
+                <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 bg-[#070d1e]/90 backdrop-blur-md border border-slate-800 p-1.5 rounded-2xl text-[11px]">
+                  <button onClick={() => { setFocusedId(null); setPanelOpen(false); setActiveZone(null); fireCam("reset"); }}
+                    className={`px-2.5 py-1 rounded-xl font-bold ${!activeZone && !focusedId ? "bg-white text-black" : "bg-slate-900 text-slate-300 hover:bg-slate-800"}`}>
+                    All 4 Zones
+                  </button>
+                  {Object.entries(ZONE_META).map(([zk, zm]) => (
+                    <button key={zk} onClick={() => { setFocusedId(null); setPanelOpen(false); setActiveZone(zk); }}
+                      className={`px-2.5 py-1 rounded-xl font-bold flex items-center gap-1.5 ${activeZone === zk ? "bg-slate-700 text-white border border-white/40" : "bg-slate-900 text-slate-300 hover:bg-slate-800"}`}>
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: zm.hex }}></span>
+                      <span>{zm.label.split(" ")[0]} ({data.agents.filter(a => a.zone === zk && behaviors[a.id] === "WORKING").length}/{data.agents.filter(a => a.zone === zk).length})</span>
+                    </button>
+                  ))}
+                  <button disabled={deptBusy} onClick={() => runDepartmentMission(activeZone)}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold disabled:opacity-40" title="चुने हुए डिपार्टमेंट की पूरी टीम को एक साथ काम दें">
+                    ⚡ Dept Mission
+                  </button>
+                  <button disabled={deptBusy} onClick={runCeoBroadcast}
+                    className="px-2.5 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold disabled:opacity-40" title="चारों डिपार्टमेंट हेड को एक साथ ऑर्डर दें">
+                    📢 Broadcast
+                  </button>
+                  <button onClick={() => setTourOn(t => !t)}
+                    className={`px-2.5 py-1 rounded-xl font-bold ${tourOn ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}>
+                    {tourOn ? "⏹ Stop Tour" : "🎥 HQ Tour"}
+                  </button>
+                </div>
+              )}
+
+              {/* FLOATING 360° 3D CONTROLLER HUD (SLEEK COLLAPSIBLE PRO DECK) */}
+              {!cleanMode && (
+                <div className="absolute bottom-16 left-3 z-20">
+                  {!ctrlOpen ? (
+                    <button onClick={() => setCtrlOpen(true)}
+                      className="px-3.5 py-2 rounded-2xl bg-[#070d1e]/95 backdrop-blur-md border border-indigo-500/50 text-white text-xs font-bold shadow-2xl hover:bg-indigo-600 transition flex items-center gap-2">
+                      <span>🎮 3D Controller</span>
+                    </button>
+                  ) : (
+                    <div className="bg-[#070d1e]/92 backdrop-blur-xl border border-slate-700/80 rounded-2xl p-2.5 shadow-2xl space-y-2 text-[10px] w-[205px]">
+                      <div className="flex justify-between items-center pb-1 border-b border-slate-800">
+                        <span className="text-indigo-300 font-bold uppercase tracking-wider">🎮 Pro Controller</span>
+                        <div className="flex items-center gap-1">
+                          <button onClick={() => setAutoOrbit(o => !o)} className={`px-1.5 py-0.5 rounded font-bold ${autoOrbit ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}>
+                            {autoOrbit ? "Spin ON" : "Spin"}
+                          </button>
+                          <button onClick={() => setCtrlOpen(false)} className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold" title="Minimize Controller">−</button>
+                        </div>
+                      </div>
+
+                      {/* Sleek Camera D-Pad */}
+                      <div className="grid grid-cols-3 gap-1 text-center font-bold">
+                        <button onClick={() => fireCam("zoomIn")} className="py-1.5 rounded-xl bg-slate-800/90 hover:bg-indigo-600 text-white" title="Zoom In">🔍＋</button>
+                        <button onClick={() => fireCam("tiltUp")} className="py-1.5 rounded-xl bg-slate-800/90 hover:bg-indigo-600 text-white" title="Tilt Up">▲</button>
+                        <button onClick={() => fireCam("zoomOut")} className="py-1.5 rounded-xl bg-slate-800/90 hover:bg-indigo-600 text-white" title="Zoom Out">🔍－</button>
+                        <button onClick={() => fireCam("rotLeft")} className="py-1.5 rounded-xl bg-slate-800/90 hover:bg-indigo-600 text-white" title="Rotate Left">◀</button>
+                        <button onClick={() => { if (focusedId) fireCam("deskBack"); else fireCam("reset"); }} className="py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:bg-red-600 text-white" title="Reset Angle">◎</button>
+                        <button onClick={() => fireCam("rotRight")} className="py-1.5 rounded-xl bg-slate-800/90 hover:bg-indigo-600 text-white" title="Rotate Right">▶</button>
+                        <button onClick={() => fireCam("topDown")} className="col-span-2 py-1 rounded-xl bg-slate-800/90 hover:bg-indigo-600 text-slate-200">Top View</button>
+                        <button onClick={() => fireCam("tiltDown")} className="py-1 rounded-xl bg-slate-800/90 hover:bg-indigo-600 text-white" title="Tilt Down">▼</button>
+                      </div>
+
+                      {/* Focused Employee Camera Presets */}
+                      {focusedId && (
+                        <div className="grid grid-cols-2 gap-1 pt-1 border-t border-slate-800 font-bold">
+                          <button onClick={() => fireCam("frontFace")} className="py-1 rounded-xl bg-cyan-600/80 hover:bg-cyan-500 text-white">Front Face</button>
+                          <button onClick={() => fireCam("deskBack")} className="py-1 rounded-xl bg-slate-800 hover:bg-indigo-600 text-white">Desk View</button>
+                        </div>
+                      )}
+
+                      {/* Agent Stepper + Office Mood */}
+                      <div className="grid grid-cols-2 gap-1 pt-1 border-t border-slate-800 font-bold">
+                        <button onClick={() => stepAgent(-1)} className="py-1 rounded-xl bg-slate-800 hover:bg-emerald-600 text-white">◀ Prev</button>
+                        <button onClick={() => stepAgent(1)} className="py-1 rounded-xl bg-slate-800 hover:bg-emerald-600 text-white">Next ▶</button>
+                        <button onClick={() => setAllIdleMode("PHONE")} className="py-1 rounded-xl bg-slate-900 hover:bg-sky-600 text-sky-300 hover:text-white">📱 All Phone</button>
+                        <button onClick={() => setAllIdleMode("ROAMING")} className="py-1 rounded-xl bg-slate-900 hover:bg-amber-500 text-amber-300 hover:text-black">🚶 All Walk</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* MINI BAR WHEN POPUP IS CLOSED (STAYS ON EMPLOYEE!) */}
+              {activeAgent && !panelOpen && (
+                <div className="absolute top-3 right-3 z-30 flex items-center gap-2 bg-[#080f24]/95 backdrop-blur-md border border-indigo-500/60 px-3.5 py-2 rounded-2xl shadow-2xl text-xs">
+                  <div>
+                    <div className="font-bold text-white">{activeAgent.name}</div>
+                    <div className="text-[10px] text-slate-400">ड्रैग करके 360° घुमाएं · {(STATE_META[activeMode] || STATE_META.RELAX).label}</div>
+                  </div>
+                  <button onClick={() => setPanelOpen(true)} className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">Open Panel</button>
+                  <button onClick={() => { stopVoice(); setFocusedId(null); setPanelOpen(false); }} className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-red-600 text-slate-200 font-bold">Exit Desk</button>
+                </div>
+              )}
+
+              {/* RIGHT-SIDE EMPLOYEE POPUP */}
+              {activeAgent && panelOpen && !cleanMode && (
+                <div className="absolute top-3 right-3 bottom-16 z-30 w-[405px] max-w-[95vw] bg-[#070d1f]/95 backdrop-blur-xl border border-slate-700/80 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+                  <div className="p-3.5 bg-gradient-to-b from-[#0f1a38] to-[#091024] border-b border-slate-800 space-y-2.5">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-white flex items-center gap-2">
+                          <span className="truncate">{activeAgent.name}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${(STATE_META[activeMode] || STATE_META.RELAX).badge}`}>
+                            {(STATE_META[activeMode] || STATE_META.RELAX).label}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">{activeAgent.designation} · LVL {activeAgent.level} ({activeAgent.xp}/100 XP)</div>
+                      </div>
+                      <button onClick={() => setPanelOpen(false)} title="सिर्फ पॉपअप बंद करें (एम्प्लॉई पर बने रहें)"
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-black text-[11px] font-bold">✕</button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1 text-[10px] font-bold">
+                      {[
+                        ["RELAX",   "😌 शांत बैठें"],
+                        ["PHONE",   "📱 मोबाइल"],
+                        ["ROAMING", "🚶 घूमने जाएं"]
+                      ].map(([mKey, mLbl]) => (
+                        <button key={mKey} disabled={activeMode === "WORKING"} onClick={() => setBehaviors(p => ({ ...p, [activeAgent.id]: mKey }))}
+                          className={`py-1 rounded-lg border transition disabled:opacity-40 ${activeMode === mKey ? "bg-indigo-600 border-indigo-400 text-white" : "bg-slate-900/90 border-slate-800 text-slate-400 hover:text-white"}`}>
+                          {mLbl}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1 text-[10px] font-bold">
+                      <button onClick={() => setDrawerTab("tasks")} className={`py-1.5 rounded-xl ${drawerTab === "tasks" ? "bg-red-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"}`}>⚡ Tasks</button>
+                      <button onClick={() => setDrawerTab("talk")} className={`py-1.5 rounded-xl ${drawerTab === "talk" ? "bg-emerald-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"}`}>💬 बात करें</button>
+                      <button onClick={() => setDrawerTab("screen")} className={`py-1.5 rounded-xl ${drawerTab === "screen" ? "bg-cyan-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"}`}>🖥 PC View</button>
+                      <button onClick={() => setDrawerTab("skills")} className={`py-1.5 rounded-xl ${drawerTab === "skills" ? "bg-purple-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"}`}>🧠 Brain</button>
+                    </div>
+                  </div>
+
+                  {drawerTab === "tasks" && (
+                    <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
+                      {queueProgress && (
+                        <div className="p-2.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 space-y-1">
+                          <div className="flex justify-between text-[10px] font-bold text-emerald-300">
+                            <span className="pulse-soft">● काम चल रहा है ({queueProgress.current}/{queueProgress.total})</span>
+                            <span>Real AI Working</span>
+                          </div>
+                          <div className="text-[11px] text-white truncate">{queueProgress.title}</div>
+                        </div>
+                      )}
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold text-emerald-400 uppercase">+ अपना खुद का नया टास्क जोड़ें या चलाएं</div>
+                        <div className="flex gap-1.5">
+                          <input value={customTask} onChange={e => setCustomTask(e.target.value)}
+                            onKeyDown={e => e.key === "Enter" && saveCustomTaskToPreset(activeAgent, customTask, true)}
+                            placeholder={`${String(activeAgent?.name || "AI").split(" ")[0]} के लिए अपना काम लिखें...`}
+                            className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 text-xs outline-none" />
+                          <button disabled={busy || !customTask.trim()} onClick={() => saveCustomTaskToPreset(activeAgent, customTask, false)}
+                            className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-amber-500 hover:text-black font-bold text-[11px] disabled:opacity-40">Save</button>
+                          <button disabled={busy || !customTask.trim()} onClick={() => saveCustomTaskToPreset(activeAgent, customTask, true)}
+                            className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white text-[11px] disabled:opacity-40">Run</button>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[10px] font-bold text-amber-300 uppercase">पहले से सेट टास्क (टिक करके चलाएं)</span>
+                        {selectedTaskList.length > 0 && (
+                          <button disabled={busy} onClick={() => runTaskList(activeAgent.id, selectedTaskList)}
+                            className="px-3 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold shadow">
+                            Run Selected ({selectedTaskList.length})
+                          </button>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        {getCombinedTasks(activeAgent).map((t, i) => {
+                          const isChk = selectedTaskList.includes(t);
+                          return (
+                            <div key={i} className={`p-2.5 rounded-xl border flex items-start gap-2.5 transition ${isChk ? "bg-indigo-600/20 border-indigo-400" : "bg-slate-900/90 border-slate-800 hover:border-slate-700"}`}>
+                              <input type="checkbox" checked={isChk} onChange={() => toggleTaskCheck(activeAgent.id, t)} className="mt-1 accent-indigo-500 cursor-pointer" />
+                              <div onClick={() => toggleTaskCheck(activeAgent.id, t)} className="flex-1 text-[11px] text-slate-200 leading-snug cursor-pointer">{t}</div>
+                              <button disabled={busy} onClick={() => runTaskList(activeAgent.id, [t])}
+                                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold shrink-0 disabled:opacity-40">Do</button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {drawerTab === "talk" && (
+                    <div className="flex-1 flex flex-col overflow-hidden p-3 gap-2 text-xs">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-emerald-400 font-bold">{voicePhase === "speaking" ? "● बोल रहे हैं..." : voicePhase === "listening" ? "● सुन रहे हैं..." : "● Real Human Talk"}</span>
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={() => setHandsFree(h => !h)} className={`px-2 py-0.5 rounded-full font-bold ${handsFree ? "bg-emerald-600/25 text-emerald-300 border border-emerald-500/40" : "bg-slate-800 text-slate-400"}`}>
+                            {handsFree ? "Hands-Free: ON" : "Hands-Free: OFF"}
+                          </button>
+                          {voicePhase === "speaking" && <button onClick={stopVoice} className="px-2 py-0.5 rounded-full bg-red-600 text-white font-bold">Stop</button>}
+                        </div>
+                      </div>
+                      <div className="flex-1 overflow-y-auto rounded-xl bg-[#040712] border border-slate-800 p-2.5 space-y-2">
+                        {curTalk.length === 0 && <div className="text-[11px] text-slate-400 text-center py-6">पूछें "क्या कर रहे हो भाई?" — असली इंसान जैसा जवाब मिलेगा!</div>}
+                        {curTalk.map((m, i) => (
+                          <div key={i} className={`p-2 rounded-xl text-[11px] leading-relaxed ${m.who === "you" ? "bg-red-600/25 border border-red-500/30 text-rose-100 ml-7" : "bg-slate-900 border border-slate-800 text-slate-200 mr-5"}`}>
+                            <div className="flex justify-between text-[9px] text-slate-400 mb-0.5"><b>{m.who === "you" ? "आप (CEO)" : String(activeAgent?.name || "AI").split(" ")[0]}</b><span>{m.time}</span></div>
+                            <div className="select-text">{m.text}</div>
+                          </div>
+                        ))}
+                        {heardTxt && <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] ml-7">सुन रहा हूँ: "{heardTxt}"</div>}
+                        {talkBusy && <div className="text-[11px] text-indigo-300 animate-pulse px-2">जवाब आ रहा है...</div>}
+                        <div ref={talkEndRef} />
+                      </div>
+                      <div className="flex gap-1 overflow-x-auto whitespace-nowrap pb-0.5">
+                        {["भाई तुमने इतना काम क्यों किया?", "आज कितनी फाइल बनाई?", "क्या कर रहे हो भाई?", "ठीक है चलो काम शुरू करो"].map(q => (
+                          <button key={q} onClick={() => sendHumanTalk(activeAgent, q)} className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-emerald-600 text-[10px] font-semibold text-slate-200 shrink-0">{q}</button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {voicePhase === "listening" ? (
+                          <button onClick={() => finishMicTalk(activeAgent)} className="px-3 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs animate-pulse shrink-0">Send</button>
+                        ) : (
+                          <button onClick={() => startMicTalk(activeAgent.id)} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0">🎤 बोलें</button>
+                        )}
+                        <input value={talkInput} onChange={e => setTalkInput(e.target.value)} onKeyDown={e => e.key === "Enter" && sendHumanTalk(activeAgent)}
+                          placeholder="सीधे बात करें..." className="flex-1 px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none" />
+                        <button disabled={talkBusy || !talkInput.trim()} onClick={() => sendHumanTalk(activeAgent)} className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs disabled:opacity-40 shrink-0">Send</button>
+                      </div>
+                    </div>
+                  )}
+
+                  {drawerTab === "screen" && activeApp && (
+                    <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
+                      <div className="rounded-2xl bg-[#040814] border border-slate-700 overflow-hidden">
+                        <div className="px-3 py-2 bg-[#0f172a] border-b border-slate-800 flex items-center justify-between">
+                          <span className="font-bold text-slate-200 text-[11px]">{activeMode === "WORKING" ? activeApp.app : "PC Standby"}</span>
+                          <span className={`text-[10px] font-mono font-bold ${activeMode === "WORKING" ? "text-emerald-400 pulse-soft" : "text-slate-500"}`}>{activeMode === "WORKING" ? "● RUNNING TASK" : "● IDLE"}</span>
+                        </div>
+                        <div className="p-3.5 min-h-[115px] flex flex-col justify-center">
+                          {activeMode === "WORKING" ? (
+                            <div className="space-y-1.5 font-mono text-[11px]">
+                              <div className="text-amber-300 font-bold">&gt; {activeTasks[activeAgent.id]}</div>
+                              <div className="text-emerald-400">&gt; AI आउटपुट तैयार हो रहा है...</div>
+                            </div>
+                          ) : (
+                            <div className="text-center space-y-1 text-slate-400">
+                              <div className="text-base font-bold text-slate-300">कोई लाइव टास्क नहीं चल रहा</div>
+                              <div className="text-[11px]">'⚡ Tasks' टैब से काम देने पर यहाँ असली प्रोसेस दिखेगा।</div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] font-bold text-emerald-400 uppercase">Last Completed Real Output</span>
+                          {activeAgent.last_output && (
+                            <button onClick={() => { navigator.clipboard?.writeText(activeAgent.last_output); flash("Copied!"); }}
+                              className="px-2 py-0.5 rounded bg-slate-800 hover:bg-indigo-600 text-[10px] font-bold">Copy</button>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-200 whitespace-pre-wrap leading-relaxed select-text max-h-44 overflow-y-auto">
+                          {activeAgent.last_output || "अभी कोई टास्क पूरा नहीं हुआ है।"}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {drawerTab === "skills" && (
+                    <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
+                      {/* PROMPT-TO-SKILL TRAINER */}
+                      <div className="p-3 rounded-2xl bg-gradient-to-br from-indigo-950/60 to-purple-950/40 border border-indigo-500/40 space-y-2">
+                        <div className="text-[10px] font-bold text-indigo-300 uppercase">🧠 प्रॉम्प्ट लिखकर नया स्किल सिखाएं (Auto-Learn + Memory)</div>
+                        <textarea
+                          rows="2"
+                          value={skillPrompt}
+                          onChange={e => setSkillPrompt(e.target.value)}
+                          placeholder="जैसे: तुम्हें अब भोजपुरी DJ वीडियो के लिए 5 सेकंड के वायरल हुक और SEO टैग्स लिखने हैं..."
+                          className="w-full p-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-indigo-400 text-[11px] outline-none resize-none"
+                        />
+                        <button disabled={teaching || !skillPrompt.trim()} onClick={() => teachFromPrompt(activeAgent.id)}
+                          className="w-full py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] disabled:opacity-40">
+                          {teaching ? "सीख रहा है..." : "✨ प्रॉम्प्ट से स्किल सिखाएं (+35 XP)"}
+                        </button>
+                      </div>
+
+                      {/* DEDICATED EMPLOYEE FOLDER & SAVED WORK FILES */}
+                      <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] font-bold text-emerald-400 uppercase">📂 Personal Work Folder ({brainData?.work_files?.length || 0} Files)</div>
+                            <div className="text-[9px] text-slate-400 truncate max-w-[200px]">workspace/employees/{activeAgent.id}/work/</div>
+                          </div>
+                          <button onClick={() => openAgentFolder(activeAgent.id)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold shrink-0">
+                            Open PC Folder
+                          </button>
+                        </div>
+
+                        {viewWorkFile ? (
+                          <div className="p-2.5 rounded-xl bg-[#040712] border border-cyan-500/40 space-y-1.5">
+                            <div className="flex justify-between items-center text-[10px]">
+                              <b className="text-cyan-300 truncate">{viewWorkFile.name}</b>
+                              <button onClick={() => setViewWorkFile(null)} className="px-1.5 py-0.5 rounded bg-slate-800 text-white">Back</button>
+                            </div>
+                            <pre className="text-[10px] text-slate-200 whitespace-pre-wrap font-sans max-h-32 overflow-y-auto select-text">{viewWorkFile.content}</pre>
+                          </div>
+                        ) : (
+                          <div className="max-h-28 overflow-y-auto space-y-1">
+                            {(brainData?.work_files || []).length === 0 ? (
+                              <div className="text-[10px] text-slate-500">अभी कोई फाइल सेव नहीं हुई — कोई टास्क देने पर यहाँ फाइल बनेगी।</div>
+                            ) : (
+                              (brainData?.work_files || []).slice(0, 6).map((f, i) => (
+                                <button key={i} onClick={() => openWorkFilePreview(activeAgent.id, f.name)}
+                                  className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 flex justify-between items-center gap-2 text-[10px]">
+                                  <span className="truncate text-slate-200">📄 {f.name}</span>
+                                  <span className="text-slate-500 shrink-0">{f.size_kb} KB</span>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* LEARNED BRAIN PLAYBOOKS */}
+                      {(brainData?.brain?.learned_skills || []).length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-bold text-purple-300 uppercase">Trained Brain Rules ({brainData.brain.learned_skills.length})</div>
+                          {brainData.brain.learned_skills.slice(-4).reverse().map((ls, i) => (
+                            <div key={i} className="p-2 rounded-xl bg-[#050918] border border-purple-500/30 space-y-0.5">
+                              <div className="font-bold text-white text-[11px]">{ls.name}</div>
+                              <div className="text-[10px] text-slate-400 leading-snug">{ls.playbook}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* CORE & UPGRADED SKILLS */}
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold text-slate-400 uppercase">Active Skills</div>
+                        {(activeAgent.skills || []).map((sk, idx) => (
+                          <div key={idx} className="p-2 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
+                            <span className="font-bold text-white text-[11px] truncate">{sk.name}</span>
+                            <button onClick={() => teachOrUpgradeSkill(activeAgent.id, sk.name)} className="px-2 py-0.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-[10px] font-bold shrink-0">Lv.{sk.level} ↑</button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* BOTTOM GLOBAL COMMAND BAR */}
+              {!cleanMode && (
+                <div className="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-center pointer-events-none">
+                  <div className="pointer-events-auto w-full max-w-3xl bg-[#070d1e]/95 backdrop-blur-md border border-slate-700/80 p-2 rounded-2xl shadow-2xl flex items-center gap-2 text-xs">
+                    <select value={globalTarget} onChange={e => focusAgent(e.target.value, true)}
+                      className="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white outline-none max-w-[185px]">
+                      {data.agents.map(a => (
+                        <option key={a.id} value={a.id}>{String(a?.name || "AI").split(" ")[0]} ({behaviors[a.id] || "RELAX"})</option>
+                      ))}
+                    </select>
+                    <input value={globalCmd} onChange={e => setGlobalCmd(e.target.value)}
+                      onKeyDown={e => { if (e.key === "Enter" && globalCmd.trim()) { const c = globalCmd; setGlobalCmd(""); focusAgent(globalTarget, true); runTaskList(globalTarget, [c]); } }}
+                      placeholder="सीधा टास्क दें — एम्प्लॉई तुरंत सीट पर बैठकर असली काम शुरू करेगा..."
+                      className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-red-500 text-xs outline-none" />
+                    <button disabled={busy || !globalCmd.trim()} onClick={() => { const c = globalCmd; setGlobalCmd(""); focusAgent(globalTarget, true); runTaskList(globalTarget, [c]); }}
+                      className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold disabled:opacity-40 shrink-0">
+                      {busy ? "..." : "Assign Task"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: AUDIT LAB */}
+          {tab === "audit" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-4xl mx-auto w-full space-y-5">
+              <div className="p-5 rounded-3xl bg-gradient-to-r from-[#0b132b] to-[#111936] border border-emerald-500/40 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="text-xs font-bold text-emerald-400 uppercase">Master Growth Audit Score</div>
+                  <div className="text-3xl font-black text-white mt-1">Grade {data.audit_grade} · {data.audit_score}/100</div>
+                </div>
+                <div className="w-48 h-3 rounded-full bg-slate-900 overflow-hidden border border-slate-700"><div className="h-full bg-emerald-500" style={{ width: `${data.audit_score}%` }}></div></div>
+              </div>
+              <div className="space-y-2.5">
+                {data.audits.map(a => (
+                  <div key={a.id} className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${a.fixed ? "bg-emerald-950/20 border-emerald-500/30" : "bg-[#0a0f1f] border-slate-800"}`}>
+                    <div>
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-indigo-300">{a.category}</span>
+                      <div className={`text-sm font-semibold mt-1 ${a.fixed ? "line-through text-slate-400" : "text-white"}`}>{a.title}</div>
+                    </div>
+                    <button onClick={() => toggleAudit(a.id)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${a.fixed ? "bg-emerald-600/20 text-emerald-400" : "bg-emerald-600 text-white"}`}>{a.fixed ? "Fixed ✓" : "Mark Fixed"}</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: CAMPAIGNS */}
+          {tab === "campaigns" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-5xl mx-auto w-full space-y-5">
+              <div className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
+                <input value={newCamp.name} onChange={e => setNewCamp({...newCamp, name: e.target.value})} placeholder="कैंपेन का नाम..." className="md:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none" />
+                <select value={newCamp.platform} onChange={e => setNewCamp({...newCamp, platform: e.target.value})} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none">
+                  <option>YouTube</option><option>Instagram</option><option>WhatsApp</option><option>Website</option>
+                </select>
+                <input value={newCamp.goal} onChange={e => setNewCamp({...newCamp, goal: e.target.value})} placeholder="गोल..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none" />
+                <button onClick={addCampaign} className="py-2 rounded-xl bg-red-600 hover:bg-red-500 font-bold text-white">+ Add</button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {data.campaigns.map(c => (
+                  <div key={c.id} className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 space-y-2">
+                    <div className="flex justify-between text-[10px]"><span className="px-2 py-0.5 rounded bg-indigo-600/20 text-indigo-300 font-bold">{c.platform}</span><span className="text-emerald-400 font-bold">{c.status}</span></div>
+                    <div className="font-bold text-sm text-white">{c.name}</div>
+                    <div className="text-xs text-slate-400">{c.goal}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: WORK VAULT (NO APPROVALS — DIRECT SAVED VIDEOS, AUDIO, IMAGES & DOCS) */}
+          {tab === "approvals" && (
+            <div className="flex-1 overflow-y-auto p-5 max-w-6xl mx-auto w-full space-y-4 text-xs">
+              <div className="p-4 rounded-2xl bg-[#0a1024] border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    ["all",   "All Work"],
+                    ["video", "🎬 Videos"],
+                    ["audio", "🎵 Songs/Audio"],
+                    ["image", "🖼 Images"],
+                    ["text",  "📄 Docs/Scripts"]
+                  ].map(([k, lbl]) => (
+                    <button key={k} onClick={() => setVaultKind(k)}
+                      className={`px-3 py-1.5 rounded-xl font-bold ${vaultKind === k ? "bg-indigo-600 text-white" : "bg-slate-900 text-slate-300 hover:bg-slate-800"}`}>
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select value={vaultEmp} onChange={e => setVaultEmp(e.target.value)} className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 outline-none">
+                    <option value="ALL">All Employees</option>
+                    {data.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </select>
+                  <input value={vaultQ} onChange={e => setVaultQ(e.target.value)} placeholder="Search work..." className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 outline-none w-44" />
+                  <button onClick={loadVault} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">↻</button>
+                  <button onClick={() => fetch(`${API}/api/vault/open-folder`, { method: "POST" })} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">📂 Open PC Folder</button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {vaultItems
+                  .filter(it => (vaultKind === "all" || it.kind === vaultKind) && (vaultEmp === "ALL" || it.agent_id === vaultEmp) && (!vaultQ.trim() || `${it.title} ${it.agent_name} ${it.preview}`.toLowerCase().includes(vaultQ.toLowerCase())))
+                  .map(it => (
+                  <div key={it.id} className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 space-y-3 flex flex-col">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-white truncate">{it.title}</div>
+                        <div className="text-[11px] text-cyan-300 font-semibold">{it.agent_name} · <span className="text-slate-400 font-normal">{it.created_at} · {it.size_kb} KB</span></div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 text-[10px] font-bold uppercase shrink-0">{it.kind}</span>
+                    </div>
+
+                    {it.kind === "video" && it.url && (
+                      <video controls src={`${API}${it.url}`} className="w-full max-h-64 rounded-xl bg-black border border-slate-800" />
+                    )}
+                    {it.kind === "audio" && it.url && (
+                      <audio controls src={`${API}${it.url}`} className="w-full" />
+                    )}
+                    {it.kind === "image" && it.url && (
+                      <img src={`${API}${it.url}`} alt={it.title} className="w-full max-h-64 object-contain rounded-xl bg-black border border-slate-800" />
+                    )}
+                    {it.kind === "text" && (
+                      <pre className="flex-1 p-3 rounded-xl bg-[#040712] border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap font-sans select-text max-h-52 overflow-y-auto">{it.preview || "Saved file"}</pre>
+                    )}
+
+                    <div className="flex gap-2">
+                      {it.kind === "text" && (
+                        <button onClick={() => { navigator.clipboard?.writeText(it.preview || ""); flash("Copied!"); }} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">Copy Text</button>
+                      )}
+                      {it.url && (
+                        <a href={`${API}${it.url}`} download={it.title} className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">Download</a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: INSTAGRAM & YOUTUBE UPLOAD CONNECT */}
+          {tab === "social" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-4xl mx-auto w-full space-y-5 text-xs">
+              <div className="p-5 rounded-3xl bg-[#0a0f1f] border border-purple-500/40 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="text-base font-black text-white">📸 Instagram Graph API Connect</div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${social?.instagram?.connected ? "bg-emerald-600/20 text-emerald-400" : "bg-amber-500/20 text-amber-300"}`}>
+                    {social?.instagram?.connected ? "Connected ✓" : "Not Connected"}
+                  </span>
+                </div>
+                <div className="text-slate-400">Instagram Business/Creator अकाउंट को Facebook Page से लिंक करें, फिर Meta Developers से User ID और Access Token यहाँ सेव करें।</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <input value={igUid} onChange={e => setIgUid(e.target.value)} placeholder="Instagram Business Account ID..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none" />
+                  <input value={igTok} onChange={e => setIgTok(e.target.value)} placeholder={`Access Token (${social?.instagram?.token_mask || "Not Set"})`} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono" />
+                </div>
+                <button onClick={async () => { const s = await fetch(`${API}/api/social/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ig_user_id: igUid, ig_access_token: igTok }) }).then(r => r.json()); setSocial(s); setIgTok(""); flash("Instagram credentials saved!"); }}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold">Save Manual</button>
+                  <button onClick={async () => {
+                    if (!igTok.trim()) {
+                      window.open("https://developers.facebook.com/tools/explorer/", "_blank");
+                      flash("Meta Explorer khul gaya — Token generate karke upar Access Token box mein paste karein, phir dobara dabayein!");
+                      return;
+                    }
+                    flash("Instagram account auto-link ho raha hai...");
+                    const r = await fetch(`${API}/api/ig/auto-link`, {
+                      method: "POST", headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ access_token: igTok })
+                    }).then(x => x.json());
+                    if (r.ok) { setIgUid(r.user_id); setIgTok(""); flash(`Instagram Auto-Linked: @${r.username} (${r.user_id})`); loadSocial(); }
+                    else { flash(r.detail || "Auto-link fail hua"); }
+                  }} className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold">Auto Connect Instagram</button>
+              </div>
+
+              <div className="p-5 rounded-3xl bg-[#0a0f1f] border border-red-500/40 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="text-base font-black text-white">▶ YouTube Video Upload Permission (OAuth 2.0)</div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${social?.youtube_upload?.oauth_ready ? "bg-emerald-600/20 text-emerald-400" : "bg-red-500/20 text-red-300"}`}>
+                    {social?.youtube_upload?.oauth_ready ? "client_secret.json Ready ✓" : "client_secret.json Missing"}
+                  </span>
+                </div>
+                <div className="text-slate-300 leading-relaxed">
+                  YouTube पर वीडियो अपलोड करने के लिए API Key काफी नहीं होती — Google Cloud Console → Credentials → <b>Create OAuth Client ID (Desktop App)</b> से <code>client_secret.json</code> डाउनलोड करके नीचे दिए पाथ पर रखें (Scope: <code>youtube.upload</code>)।
+                </div>
+                <div className="flex gap-2">
+                  <input value={ytPath} onChange={e => setYtPath(e.target.value)} className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono" />
+                  <button onClick={async () => { const s = await fetch(`${API}/api/social/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yt_client_secret_path: ytPath }) }).then(r => r.json()); setSocial(s); flash("YouTube OAuth path saved!"); }}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold">Verify Path</button>
+                  <button onClick={async () => {
+                    flash("Browser khul raha hai — apna YouTube Google account approve karein...");
+                    const r = await fetch(`${API}/api/yt/connect`, { method: "POST" }).then(x => x.json());
+                    if (r.ok) { flash(`✅ Connected: ${r.status?.channel_title || "YouTube"}`); loadSocial(); }
+                    else { flash(r.detail || "Connect failed — client_secret.json check karein"); }
+                  }} className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold">▶ Auto Connect YouTube</button>
+                </div>
+              </div>
+
+              <div className="p-5 rounded-3xl bg-[#0a0f1f] border border-cyan-500/40 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="text-base font-black text-white">📱 Telegram 24×7 Mobile Control (100% Free)</div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${mobStat?.telegram_connected ? "bg-emerald-600/20 text-emerald-400" : "bg-amber-500/20 text-amber-300"}`}>
+                    {mobStat?.telegram_connected ? "Bot Live ✓" : "Not Connected"}
+                  </span>
+                </div>
+                <div className="text-slate-300">Telegram में <b>@BotFather</b> से <code>/newbot</code> बनाकर Bot Token यहाँ डालें — फिर मोबाइल से सीधे <code>/status</code>, <code>/thumb</code>, <code>/vision</code> भेजकर कंपनी कंट्रोल करें।</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <input value={tgTok} onChange={e => setTgTok(e.target.value)} placeholder={`Telegram Bot Token (${mobStat?.telegram_mask || "Not Set"})`} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono" />
+                  <input value={tgChat} onChange={e => setTgChat(e.target.value)} placeholder="CEO Chat ID (खाली छोड़ें — ऑटो सेव हो जाएगा)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono" />
+                </div>
+                <button onClick={async () => { const r = await fetch(`${API}/api/mobile/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telegram_token: tgTok, telegram_chat_id: tgChat }) }).then(x => x.json()); setMobStat(r); setTgTok(""); flash("✅ Telegram Bot Live हो गया! अब अपने बॉट को /start भेजें।"); }}
+                  className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold">Connect Telegram Bot</button>
+              </div>
+
+              <div className="p-5 rounded-3xl bg-[#0a0f1f] border border-emerald-500/40 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="text-base font-black text-white">💬 WhatsApp Cloud API (Optional)</div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${mobStat?.whatsapp_connected ? "bg-emerald-600/20 text-emerald-400" : "bg-slate-800 text-slate-400"}`}>
+                    {mobStat?.whatsapp_connected ? "Saved ✓" : "Optional"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <input value={waId} onChange={e => setWaId(e.target.value)} placeholder="WhatsApp Phone Number ID..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono" />
+                  <input value={waTok} onChange={e => setWaTok(e.target.value)} placeholder={`WhatsApp Permanent Token (${mobStat?.wa_mask || "Not Set"})`} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 outline-none font-mono" />
+                </div>
+                <button onClick={async () => { const r = await fetch(`${API}/api/mobile/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wa_phone_id: waId, wa_token: waTok }) }).then(x => x.json()); setMobStat(r); setWaTok(""); flash("WhatsApp credentials saved!"); }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Save WhatsApp Config</button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: SKILLS & ROSTER */}
+          {tab === "team" && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {data.agents.map(a => {
+                const st = STATE_META[behaviors[a.id] || "RELAX"] || STATE_META.RELAX;
+                return (
+                  <div key={a.id} className="p-4 rounded-2xl bg-[#0a0f1f] border border-slate-800 space-y-2.5">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-white">{a.name}</div>
+                        <div className="text-[11px] text-slate-400">{a.designation} · LVL {a.level}</div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${st.badge}`}>{st.label}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => { focusAgent(a.id, true); setTab("office3d"); }} className="flex-1 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold">⚡ Give Task</button>
+                      <button onClick={() => { focusAgent(a.id, true); setDrawerTab("talk"); setTab("office3d"); }} className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">💬 बात करें</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<CommandHQv6 />);
+  </script>
+</body>
+</html>
